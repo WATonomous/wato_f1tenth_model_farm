@@ -42,14 +42,14 @@ a final newline, unknown fields).
 
 ## `farm.autolabel`
 
-`runs` stores what SAM3 found (`data/autolabel/<run>/`, chunked and resumable). `detect` and `segment` turn a run into
+`sam3` is the GPU step (`farm autolabel run`, needs `./setup_env.sh --extras sam3`; ask first). `runs` stores what it found (`data/autolabel/<run>/`, chunked and resumable). `detect` and `segment` turn a run into
 `generated` annotations, on CPU, and list doubtful samples in the run's `flags-*.json`. Settings: `config.toml`.
 Floor distances come from a fitted ground plane (`floor`), because raw depth is wrong on shiny floors.
 
 ## Not here yet
 
 - **WATcloud job tool**: GPU jobs with presets, a per-user budget and an idle watchdog.
-- **Auto-labelling**: the SAM3 adapter, the SigLIP2 check and the CVAT round trip.
+- **Auto-labelling**: the SigLIP2 check and the CVAT round trip.
 - **Bag extraction and training**: owned by team members, built by them.
 
 ## Car stack interface

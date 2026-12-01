@@ -4,6 +4,7 @@
     farm validate data                                       every session and prediction run
     farm validate --json --quiet data/predictions/<run_id>   machine-readable, errors only
     farm autolabel plan <session_id>                 what a run would do (no GPU, writes nothing)
+    farm autolabel run <session_id> --weights sam3.pt   SAM3 on the GPU (ask first); --resume <run> continues one
     farm autolabel detect <run> [--dry-run]          a finished run -> labels/ and tracks.json
     farm autolabel segment <run> [--dry-run]         a finished run -> masks/
 
@@ -52,6 +53,31 @@ def _autolabel(args: argparse.Namespace) -> int:
         prompts = cfg["detection"]["prompts"] + [p for g in cfg["segmentation"]["groups"].values() for p in g]
         print(f"{session.id}: {len(session.sample_ids())} samples, {len(chunks)} chunks, {len(prompts)} prompts")
         return 0 if chunks else 2
+    if args.step == "run":
+        from .autolabel.sam3 import Sam3, require_free_gpu
+
+        if not args.weights:
+            print("run needs --weights <sam3.pt>", file=sys.stderr)
+            return 2
+        session = SessionDir.for_id(args.target)
+        if args.resume:
+            run = Run(data_dir() / "autolabel" / args.resume)
+            if run.info["session_id"] != session.id:
+                print(f"{args.resume} is a run of {run.info['session_id']}, not {session.id}", file=sys.stderr)
+                return 2
+            if args.config or args.limit or args.mode != run.info["mode"]:
+                print(f"a resumed run keeps its settings (mode {run.info['mode']})", file=sys.stderr)
+                return 2
+        if not args.allow_shared_gpu:
+            require_free_gpu(args.device)
+        if not args.resume:
+            backend = Sam3(session, load_config(args.config), args.weights, mode=args.mode, device=args.device)
+            run = Run.create(session, backend.config, mode=args.mode, limit=args.limit, weights=args.weights)
+        else:
+            backend = Sam3(session, run.info["config"], args.weights, mode=args.mode, device=args.device)
+        print(f"{run.path.name}: {len(run.info['samples'])} samples, {len(run.missing())} chunks to do", flush=True)
+        run.fill(backend)
+        return 0
     run = Run(data_dir() / "autolabel" / args.target)
     session = SessionDir.for_id(run.info["session_id"])
     cfg = load_config(args.config) if args.config else None
@@ -77,10 +103,16 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(func=_validate)
 
     a = sub.add_parser("autolabel", help="SAM3 pre-labels (needs ./setup_env.sh --extras autolabel)")
-    a.add_argument("step", choices=("plan", "detect", "segment"))
-    a.add_argument("target", help="plan: a session ID; detect and segment: a run in data/autolabel/")
+    a.add_argument("step", choices=("plan", "run", "detect", "segment"))
+    a.add_argument("target", help="plan and run: a session ID; detect and segment: a run in data/autolabel/")
     a.add_argument("--config", help="another config.toml (default: the run's own, or the packaged one)")
     a.add_argument("--dry-run", action="store_true", help="print the summary, write nothing")
+    a.add_argument("--weights", help="run: the SAM3 checkpoint")
+    a.add_argument("--mode", choices=("video", "image"), default="video", help="run: how cars are found (default video)")
+    a.add_argument("--resume", metavar="RUN", help="run: continue this run")
+    a.add_argument("--limit", type=int, help="run: only the first N samples")
+    a.add_argument("--device", default="0", help="run: GPU index")
+    a.add_argument("--allow-shared-gpu", action="store_true", help="run: start even if another process uses the GPU")
     a.set_defaults(func=_autolabel)
 
     args = parser.parse_args(argv)

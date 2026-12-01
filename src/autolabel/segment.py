@@ -62,5 +62,5 @@ def compose_segmentation(run: Run, session: SessionDir, *, cfg: dict | None = No
         jsonio.write_json(session.file("meta", s), meta)
     if not dry_run:
         jsonio.write_json(run.path / "flags-segmentation.json", flags)
-    return {"written": written, "no_mask": len(frames) - written, "protected": len(metas) - len(frames),
+    return {"written": written, "no_mask": len(frames) - written, "protected": len(run.info["samples"]) - len(frames),
             "flagged_samples": len(flags), "camera_height_m": round(float(np.median(heights)), 3) if heights else None}

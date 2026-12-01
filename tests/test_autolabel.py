@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import importlib.util
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 from farm.autolabel.boxes import build_tracks
 from farm.autolabel.detect import compose_detection
 from farm.autolabel.floor import compose, fit_plane, plane_distance
+from farm.autolabel import sam3
 from farm.autolabel.runs import Run, decode_mask, encode_mask, load_config, plan_chunks
 from farm.autolabel.segment import compose_segmentation
 from farm.standard import images, jsonio, labels, provenance, schema
@@ -100,6 +105,114 @@ class RunTests(unittest.TestCase):
             self.assertEqual({o["id"] for r in records for o in r["objects"]}, {0, 1})
             self.assertEqual(len(build_tracks(records, cfg["detection"])), 1)
             self.assertNotEqual(Run.create(s, cfg, d).path, run.path)  # never overwrites a run
+
+
+class FakeTensor:
+    def __init__(self, a):
+        self.a = np.asarray(a)
+
+    def __getattr__(self, name):
+        return (lambda: self) if name in ("bool", "cpu") else getattr(self.a, name)
+
+    def __len__(self):
+        return len(self.a)
+
+    def numpy(self):
+        return self.a.astype(bool)
+
+
+class FakeResult:
+    def __init__(self, rows, masks):
+        self.boxes = type("B", (), {"data": FakeTensor(rows), "__len__": lambda s: len(rows)})()
+        self.masks = type("M", (), {"data": FakeTensor(masks)})() if len(masks) else None
+
+
+class FakePredictor:
+    """Stands in for both Ultralytics predictors: one car drifting right, floor in every frame."""
+
+    made = []
+
+    def __init__(self, name):
+        self.name = name
+        FakePredictor.made.append(name)
+        self.calls = 0
+
+    def __call__(self, source, text, stream=False):
+        if stream:
+            return (FakeResult([[10 + n, 80, 29 + n, 94, 7, 0.9, 1]], [rect(10 + n, 80, 30 + n, 95)]) for n in range(3))
+        rows, masks = [], []
+        for i, prompt in enumerate(text):
+            if prompt == "floor":
+                rows.append([0, 0, 1, 1, 0.98, i])
+                masks.append(FLOOR)
+            elif prompt == "robot car":
+                n = int(Path(source).stem[-6:])
+                rows.append([0, 0, 1, 1, 0.8, i])
+                masks.append(rect(10 + n, 80, 30 + n, 95))
+        return [FakeResult(rows, masks)]
+
+
+class Sam3Tests(unittest.TestCase):
+    def fill(self, d, mode):
+        s = make_session(Path(d), n=3)
+        weights = Path(d) / "sam3.pt"
+        weights.touch()
+        backend = sam3.Sam3(s, load_config(), weights, mode=mode)
+        backend._predictor = lambda name, **kw: FakePredictor(name)
+        FakePredictor.made = []
+        run = Run.create(s, backend.config, d, mode=mode)
+        with mock.patch.object(sam3, "lossless_video", lambda images, path: path), \
+                mock.patch.object(sam3.Sam3, "_free", staticmethod(lambda: None)):
+            run.fill(backend)
+        return s, run
+
+    def test_both_modes(self):
+        for mode, first in (("video", "SAM3VideoSemanticPredictor"), ("image", "SAM3SemanticPredictor")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
+                s, run = self.fill(d, mode)
+                self.assertEqual(FakePredictor.made, [first, "SAM3SemanticPredictor"])
+                records = list(run.records())
+                self.assertEqual([o["box"] for o in records[2]["objects"]], [[12.0, 80.0, 32.0, 95.0]])
+                self.assertEqual(records[0]["objects"][0]["prompt"], "robot car")
+                self.assertEqual(len({r["objects"][0]["id"] for r in records}), 1)
+                self.assertEqual([r["prompt"] for r in records[0]["regions"]], ["floor"])
+                self.assertEqual(compose_detection(run, s)["tracks"], 1)
+                self.assertEqual(compose_segmentation(run, s)["written"], 3)
+                self.assertEqual([str(i) for i in validate_session(s.root).issues], [])
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "needs the sam3 extra")
+    def test_presence_score(self):
+        import torch
+
+        class Base:
+            def _extract_detection_outputs(self, out, allow):
+                return out["pred_logits"].squeeze(-1).sigmoid()
+
+        logits = torch.tensor([[[2.0], [0.0]], [[2.0], [0.0]]])           # 2 prompts, 2 queries
+        out = {"pred_logits": logits, "presence_logit_dec": torch.tensor([[20.0], [-4.0]])}
+        scores = sam3.presence_scored(Base)()._extract_detection_outputs(out, True)
+        expected = logits.sigmoid().squeeze(-1) * torch.tensor([[20.0], [-4.0]]).sigmoid()
+        self.assertTrue(torch.allclose(scores, expected, atol=1e-4))
+        self.assertTrue((out["pred_logits"] == logits).all())             # the caller's dict is untouched
+
+    def test_link_frames(self):
+        frames = [[{"prompt": "a", "box": b} for b in boxes] for boxes in
+                  ([[0, 0, 10, 10], [50, 0, 60, 10]], [[51, 0, 61, 10], [2, 0, 12, 10]], [[90, 0, 99, 10]])]
+        sam3.link_frames(frames)
+        self.assertEqual([[o["id"] for o in f] for f in frames], [[0, 1], [1, 0], [2]])
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = make_session(Path(d), n=1)
+            with self.assertRaises(FileNotFoundError):
+                sam3.Sam3(s, load_config(), Path(d) / "missing.pt")
+        for text, refused in (("123, python, 900 MiB\n", True), ("", False), (f"{os.getpid()}, python, 9 MiB\n", False)):
+            done = subprocess.CompletedProcess([], 0, text, "")
+            with mock.patch.object(sam3.subprocess, "run", return_value=done):
+                if refused:
+                    self.assertRaises(RuntimeError, sam3.require_free_gpu)
+                else:
+                    sam3.require_free_gpu()
 
 
 class DetectTests(unittest.TestCase):

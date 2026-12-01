@@ -18,7 +18,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-autolabel = ["scipy>=1.14"]   # CPU part; the SAM3 adapter will add its own group
+autolabel = ["scipy>=1.14"]   # CPU part
+# SAM3 (GPU). Ultralytics is AGPL-3.0; it is only needed to fill runs, not to use the labels.
+sam3 = [
+    "scipy>=1.14",
+    "ultralytics==8.4.153",
+    "timm==1.0.30",
+    "clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40",
+]
 
 [project.scripts]
 farm = "farm.cli:main"

@@ -4,10 +4,16 @@
 size = 500
 overlap = 10
 
+[sam3]
+imgsz = 1008
+conf = 0.15               # lowest score stored in the run
+new_track_score = 0.5     # video mode: score that starts a track
+prompts_per_pass = 3      # image mode: fewer needs less GPU memory (2: 3.9 GB, 6: 7.4 GB)
+
 [detection]
 prompts = ["radio controlled car", "robot car"]   # synonyms of the one class, car
 min_score = 0.40          # best score of a track
-min_frames = 2            # shorter tracks are dropped
+min_frames = 2            # shorter tracks are dropped (not in image mode, which barely tracks)
 min_side = 4              # px
 same_iou = 0.6            # two boxes of one car (synonym prompts)
 same_share = 0.5          # ...on at least this share of the shorter track's frames

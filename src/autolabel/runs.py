@@ -63,8 +63,9 @@ class Run:
         self.info: dict[str, Any] = read_json(self.path / "autolabel.json")
 
     @classmethod
-    def create(cls, session: SessionDir, config: dict, data: str | Path | None = None) -> "Run":
-        samples = [m["sample_id"] for m in session.samples()]
+    def create(cls, session: SessionDir, config: dict, data: str | Path | None = None, *, mode: str = "video",
+               limit: int | None = None, weights: str | None = None) -> "Run":
+        samples = [m["sample_id"] for m in session.samples()][:limit]
         if not samples:
             raise ValueError(f"{session.root} has no samples")
         root = data_dir(data) / "autolabel"
@@ -74,7 +75,8 @@ class Run:
         path = root / f"{session.id}_sam3-{n:02d}"
         path.mkdir(parents=True)
         write_json(path / "autolabel.json", {
-            "session_id": session.id, "tool": TOOL, "created": utc_now(), "samples": samples, "config": config,
+            "session_id": session.id, "tool": TOOL, "created": utc_now(), "mode": mode, "weights": weights,
+            "samples": samples, "config": config,
             "chunks": plan_chunks(len(samples), config["chunks"]["size"], config["chunks"]["overlap"])})
         return cls(path)
 

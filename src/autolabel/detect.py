@@ -28,7 +28,10 @@ def compose_detection(run: Run, session: SessionDir, *, cfg: dict | None = None,
     first = next(iter(metas.values()))
     width, height = first["image"]["width"], first["image"]["height"]
     ego = polygons_mask(cfg["ego"]["polygons"], height, width)
-    tracks = build_tracks(run.records(), cfg["detection"], ego)
+    det = cfg["detection"]
+    if run.info["mode"] == "image":
+        det = {**det, "min_frames": 1}
+    tracks = build_tracks(run.records(), det, ego)
 
     doc = jsonio.read_json(session.tracks_json) if session.tracks_json.is_file() else schema.new_tracks(session.id)
     writable = [s for s in run.info["samples"]
@@ -62,7 +65,7 @@ def compose_detection(run: Run, session: SessionDir, *, cfg: dict | None = None,
             rows.append(row)
         doc["boxes"][s] = entries
         per_sample[s] = rows
-    summary = {"written": len(writable), "protected": len(metas) - len(writable), "tracks": len(tracks),
+    summary = {"written": len(writable), "protected": len(run.info["samples"]) - len(writable), "tracks": len(tracks),
                "boxes": sum(map(len, per_sample.values())), "flagged_samples": len(flags)}
     if dry_run:
         return summary
