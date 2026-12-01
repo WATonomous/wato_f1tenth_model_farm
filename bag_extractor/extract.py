@@ -13,7 +13,10 @@ from rosbags.rosbag2 import Reader
 from rosbags.typesys import Stores, get_typestore
 import zstandard
 
-from pair_frames import pair_frames
+if __package__:
+    from .pair_frames import pair_frames
+else:
+    from pair_frames import pair_frames
 
 
 def decode_depth(data):
@@ -49,7 +52,7 @@ def main():
     parser.add_argument("bag", type=Path, help="MCAP file or ROS 2 bag directory")
     parser.add_argument("output", type=Path, help="New output directory")
     parser.add_argument("--rgb-topic", default="/camera/camera/color/image_raw/compressed")
-    parser.add_argument("--depth-topic", default="/camera/camera/depth/image_rect_raw/zstd")
+    parser.add_argument("--depth-topic", default="/camera/camera/aligned_depth_to_color/image_raw/zstd")
     parser.add_argument("--limit", type=int, help="Maximum frames per stream")
     parser.add_argument("--max-dt-ns", type=int, default=10_000_000,
                         help="Maximum RGB/depth capture time difference (default 10 ms)")
@@ -58,6 +61,8 @@ def main():
         parser.error("--max-dt-ns must be nonnegative")
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+    if args.rgb_topic == args.depth_topic:
+        parser.error("--rgb-topic and --depth-topic must be different")
     counts = {"rgb": 0, "depth": 0}
     topics = {args.rgb_topic: "rgb", args.depth_topic: "depth"}
     typestore = get_typestore(Stores.ROS2_JAZZY)
@@ -66,8 +71,14 @@ def main():
         for topic in topics:
             count = sum(c.msgcount for c in connections if c.topic == topic)
             print(f"{topic}: {count} recorded messages")
-        if not any(c.msgcount for c in connections):
-            parser.error("No messages found on either requested topic")
+            if count == 0:
+                parser.error(f"No recorded messages on required topic {topic}")
+        for connection in connections:
+            if connection.msgtype != "sensor_msgs/msg/CompressedImage":
+                parser.error(
+                    f"Expected sensor_msgs/msg/CompressedImage on {connection.topic}, "
+                    f"received {connection.msgtype}"
+                )
         args.output.mkdir(parents=True, exist_ok=False)
         for kind in counts:
             (args.output / kind).mkdir()
@@ -78,8 +89,6 @@ def main():
                 kind = topics[connection.topic]
                 if args.limit is not None and counts[kind] >= args.limit:
                     continue
-                if connection.msgtype != "sensor_msgs/msg/CompressedImage":
-                    raise ValueError(f"Unexpected type {connection.msgtype} on {connection.topic}")
                 message = typestore.deserialize_cdr(raw, connection.msgtype)
                 stamp = message.header.stamp
                 capture_time = int(stamp.sec) * 1_000_000_000 + int(stamp.nanosec)
