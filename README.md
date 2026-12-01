@@ -27,7 +27,7 @@ python -B -m unittest discover -s tests -t .   # CPU tests
 | `docs/data-standard.md` | The Data Standard (version 1.2): every format, ID and rule. Changes need lead approval and a version bump |
 | `docs/reviewer-guide.md` | Reviewing drafts in CVAT |
 | `docs/examples/` | Small examples of each format |
-| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (CPU part built), `cvat/` (review round trip), `extractor/` (not built yet) |
+| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (drafts and the SigLIP2 check), `cvat/` (review round trip), `extractor/` (not built yet) |
 | `tests/` | CPU tests (`python -B -m unittest discover -s tests -t .`) |
 | `data/` | `DATA_DIR`: recordings, datasets, predictions. Git-ignored |
 | `AGENTS.md`, `agents/` | Instructions for AI coding agents (and a good map for people too) |
@@ -72,6 +72,6 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | --- | --- |
 | Data Standard library and validator | Built |
 | WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built and run on the cluster; not yet on a card another job is using |
-| Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check (`farm autolabel verify`): built, never run on the real model, thresholds not calibrated |
-| CVAT round trip (`farm cvat export`, `import`) | Built, CPU-tested on files; not yet opened in a real CVAT |
+| Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check (`farm autolabel verify`): built, run once with the real model on two false tracks; thresholds not calibrated, no recording with a real car yet. Tube track: never run, no recording planned for now |
+| CVAT round trip (`farm cvat export`, `import`) | Built, run once through a local CVAT 2.78. Only tested on files: deleted boxes, boxes partly past the edge, an export with only some frames tagged |
 | Bag extraction, training | Owned by team members |

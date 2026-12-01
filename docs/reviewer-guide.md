@@ -6,7 +6,7 @@ the standard wins. CVAT is only a workbench: work counts once it is imported.
 ## Set up a task (once per export)
 
 1. `farm cvat export <session_id>` (add `--run <run>` to tag the flagged frames). It writes `data/cvat/<export>/`.
-2. CVAT: **Tasks > + > Create a new task**. Name it like the export. Labels > **Raw**: paste `labels.json`.
+2. CVAT: **Tasks > + > Create a new task**. Name it like the export. Labels > **Raw**: replace the `[]` with `labels.json`.
    Files: `images.zip`. Advanced: lexicographical sorting, image quality 95, overlap 0, segment size 100 or so.
 3. Task > **Actions > Upload annotations**, format **CVAT 1.1**, file `annotations.xml`. Do it before anyone starts:
    it replaces everything in the task.
@@ -28,7 +28,7 @@ flags or hands. Box every car you can identify, however small. Never rotate a bo
 
 - **Hidden part:** the box includes it (estimate). Less than about half visible: occluded (**Q**). Nothing visible: no box.
 - **Image edge:** pull the box past the edge, over the grey, to where the car really ends. The import clips it and sets
-  `truncated` (from 1 px past the edge).
+  `truncated` (from 1 px past the edge). A box entirely off the image is refused: delete it, a car you can't see has no box.
 
 **Masks:** `drivable` is 1, `ignore` is 255, unpainted is 0. Object menu > **Edit**, brush **Shift+1**, eraser
 **Shift+2**, polygon **Shift+3**, remove polygon **Shift+4**. Turn on **remove underlying pixels**: otherwise
@@ -42,8 +42,9 @@ flags or hands. Box every car you can identify, however small. Never rotate a bo
   Walls and other non-floor over 5 m stay unpainted. The draft's 5 m line comes from the fitted ground plane:
   correct it only if it is clearly wrong; don't guess it from depth.
 
-**Finished frame:** give it the tag `done` (Tag annotation workspace: set `done` to key **1**; or Setup tag in the
-sidebar). `done` covers the boxes and the masks, also when nothing needed changing. No tag: not imported.
+**Finished frame:** give it the tag `done` (left toolbar > **Create a tag**; or the Tag annotation workspace, top
+right). It says everything on the frame, boxes and masks, is right, under your name: fix wrong boxes first. Tag it also
+when nothing needed changing. No tag: not imported.
 A bad frame (blurred, corrupt): no tag, tell the lead. Keys: **F/D** next/previous, **Ctrl+B** propagate, **Ctrl+S** save.
 
 ## Bring it back
