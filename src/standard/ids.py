@@ -15,7 +15,7 @@ from typing import Any
 
 _LOCATION = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 
-# Section 2.1 and 2.2, exactly as written there.
+# Section 2.
 SESSION_ID_RE = re.compile(rf"^(\d{{8}})_({_LOCATION})_r(\d{{2}})$")
 SAMPLE_ID_RE = re.compile(rf"^(\d{{8}}_{_LOCATION}_r\d{{2}})_(\d{{6}})$")
 LOCATION_RE = re.compile(rf"^{_LOCATION}$")

@@ -88,6 +88,6 @@ class SessionDir:
         return sorted(p.stem for p in meta.glob("*.json") if ids.is_sample_id(p.stem))
 
     def samples(self) -> list[dict]:
-        """Every sample's meta record, ordered by rgb_timestamp_ns (section 2.2: not by index)."""
+        """Every sample's meta record, ordered by rgb_timestamp_ns (section 2: not by index)."""
         metas = [read_json(self.file("meta", sid)) for sid in self.sample_ids()]
         return sorted(metas, key=lambda m: (m.get("rgb_timestamp_ns") or 0, m.get("sample_id", "")))

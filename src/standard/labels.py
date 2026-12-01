@@ -1,4 +1,4 @@
-"""Detection label files, labels/<sample_id>.txt (Data Standard, section 8.3).
+"""Detection label files, labels/<sample_id>.txt (Data Standard, section 8).
 
 One line per car, `<class_id> <cx> <cy> <w> <h>`: the clipped box, normalised by image width and
 height, six decimals, single spaces, a newline at the end. An empty file means no cars. Line order
@@ -24,7 +24,7 @@ from .issues import ERROR, WARNING
 from .jsonio import write_text
 
 CAR = 0
-CLASS_IDS = frozenset({CAR})  # section 8.1: one class
+CLASS_IDS = frozenset({CAR})  # section 8: one class
 _SIX_DECIMALS = re.compile(r"^-?\d+\.\d{6}$")
 _EDGE_TOLERANCE = 1e-6  # six-decimal rounding can put an edge just past 0 or 1
 
@@ -53,7 +53,7 @@ class Box:
         """Clip a (possibly amodal, out-of-image) pixel box to the image.
 
         Returns (box, truncated). truncated is True when the box crossed the image boundary;
-        tracks.json then records the unclipped box as unclipped_xyxy_px (section 8.2).
+        tracks.json then records the unclipped box as unclipped_xyxy_px (section 8).
         """
         if not (x2 > x1 and y2 > y1):
             raise ValueError(f"box needs x2 > x1 and y2 > y1: {(x1, y1, x2, y2)}")
@@ -76,7 +76,7 @@ class LabelProblem:
 
 
 def check_label_text(text: str) -> list[LabelProblem]:
-    """Every problem in a label file's text. Errors break section 8.3 or 12; warnings are format slips."""
+    """Every problem in a label file's text. Errors break section 8 or 12; warnings are format slips."""
     problems: list[LabelProblem] = []
 
     def add(severity: str, code: str, line: int | None, message: str) -> None:
@@ -122,7 +122,7 @@ def check_label_text(text: str) -> list[LabelProblem]:
                 add(WARNING, "label_empty_box", i, "has zero width or height")
             elif (cx - w / 2 < -_EDGE_TOLERANCE or cx + w / 2 > 1 + _EDGE_TOLERANCE
                   or cy - h / 2 < -_EDGE_TOLERANCE or cy + h / 2 > 1 + _EDGE_TOLERANCE):
-                add(WARNING, "label_not_clipped", i, "box extends past the image; label boxes are clipped (section 8.2)")
+                add(WARNING, "label_not_clipped", i, "box extends past the image; label boxes are clipped (section 8)")
     return problems
 
 

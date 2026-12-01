@@ -23,7 +23,7 @@ Reasons are in `agents/rules.md`.
    approval and a version bump; if the code and the standard disagree, say so, do not pick one.
 2. **Never commit data, bags, models or checkpoints.** `data/` (`DATA_DIR`) is git-ignored.
 3. **Never move, rename or edit dataset files by hand**, and never renumber sample IDs. A
-   generator only overwrites annotations whose status is `generated` (section 10.3).
+   generator only overwrites annotations whose status is `generated` (section 10).
 4. **Never overwrite outputs.** Write to a temporary file and rename (`farm.standard.jsonio`),
    and give new outputs new names. Record what produced them (tool ID, inputs) next to them.
 5. **Ask before anything that loads a GPU**: model inference, auto-labelling, training,

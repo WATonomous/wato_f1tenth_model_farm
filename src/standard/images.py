@@ -1,4 +1,4 @@
-"""RGB, depth, mask and probability PNGs (Data Standard, sections 5, 9.1 and 11.3).
+"""RGB, depth, mask and probability PNGs (Data Standard, sections 5, 9 and 11).
 
 Headers are read straight from the PNG's IHDR chunk, so checking a file's size, bit depth and
 colour type does not decode the image.
@@ -26,7 +26,7 @@ from .jsonio import write_bytes
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 COLOR_TYPES = {0: "greyscale", 2: "RGB", 3: "palette", 4: "greyscale+alpha", 6: "RGBA"}
 
-# Mask values (section 9.1).
+# Mask values (section 9).
 NOT_DRIVABLE = 0
 DRIVABLE = 1
 IGNORE = 255
@@ -67,7 +67,7 @@ def _check_shape(array: np.ndarray, ndim: int, what: str) -> None:
         raise ValueError(f"{what} must have shape {'(H, W, 3)' if ndim == 3 else '(H, W)'}, got {array.shape}")
 
 
-# ---- RGB (section 5.1): 8-bit, 3 channels, RGB order
+# ---- RGB (section 5): 8-bit, 3 channels, RGB order
 
 def read_rgb(path: str | os.PathLike) -> np.ndarray:
     """(H, W, 3) uint8 in RGB order. (OpenCV would give BGR; this does not.)"""
@@ -85,7 +85,7 @@ def write_rgb(path: str | os.PathLike, rgb: np.ndarray, *, overwrite: bool = Tru
     return _write_png(path, Image.fromarray(rgb), overwrite)
 
 
-# ---- Depth (section 5.2): 16-bit, 1 channel, millimetres, 0 = no return
+# ---- Depth (section 5): 16-bit, 1 channel, millimetres, 0 = no return
 
 def read_depth(path: str | os.PathLike) -> np.ndarray:
     """(H, W) uint16 depth in millimetres."""
@@ -110,7 +110,7 @@ def depth_valid_fraction(depth_mm: np.ndarray, invalid_value: int = 0) -> float:
     return float(np.count_nonzero(depth_mm != invalid_value)) / depth_mm.size if depth_mm.size else 0.0
 
 
-# ---- Masks (sections 9.1 and 11.3): 8-bit greyscale (mode L), values 0/1/255
+# ---- Masks (sections 9 and 11): 8-bit greyscale (mode L), values 0/1/255
 
 def read_mask(path: str | os.PathLike) -> np.ndarray:
     """(H, W) uint8. Raises if the file is not 8-bit greyscale (a palette or RGB PNG is not a mask)."""
@@ -139,7 +139,7 @@ def write_mask(path: str | os.PathLike, mask: np.ndarray, *, prediction: bool = 
 
 
 def write_probs(path: str | os.PathLike, p_drivable: np.ndarray, *, overwrite: bool = True) -> Path:
-    """Section 11.3 probs/: value = round(255 * P(drivable)); 255 here means probability 1."""
+    """Section 11 probs/: value = round(255 * P(drivable)); 255 here means probability 1."""
     p = np.asarray(p_drivable, dtype=np.float64)
     _check_shape(p, 2, "probability map")
     if not np.isfinite(p).all() or p.min(initial=0.0) < 0 or p.max(initial=0.0) > 1:

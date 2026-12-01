@@ -91,7 +91,7 @@ class ImageTests(unittest.TestCase):
 
 class LabelTests(unittest.TestCase):
     def test_standard_example(self):
-        # The truncated car in the hallway example (section 8.4): unclipped [-42, 250, 96, 318] at 640x480
+        # The truncated car in the hallway example (section 8): unclipped [-42, 250, 96, 318] at 640x480
         box, truncated = labels.Box.from_xyxy_px(-42, 250, 96, 318, width=640, height=480)
         self.assertTrue(truncated)
         self.assertEqual(labels.format_labels([box]), "0 0.075000 0.591667 0.150000 0.141667\n")

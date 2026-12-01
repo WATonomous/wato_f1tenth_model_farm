@@ -41,8 +41,5 @@ Open questions found while building the library (for the lead):
 - **Restoring an exclusion made at `none`.** `none -> excluded` is allowed, and a restore goes
   back to the status before exclusion. But a `none` record must have an empty history, so there
   is no valid record after restoring to `none`. `provenance.apply` refuses it for now.
-- **Re-running a generator.** Section 10.3 lets a re-run overwrite `generated` annotations, but
-  `generated -> generated` is not an allowed transition. So the history cannot record the
-  second run, and `generator` keeps naming the first tool version.
 - **Empty label files.** Section 12 asks for a `tracks.json` entry for every label file; the
   validator also asks it for empty ones (as `[]`).

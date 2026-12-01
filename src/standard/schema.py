@@ -1,4 +1,4 @@
-"""Field-level checks for session.json, meta/<sample_id>.json and tracks.json (sections 6, 7, 8.4).
+"""Field-level checks for session.json, meta/<sample_id>.json and tracks.json (sections 6, 7, 8).
 
 Each check returns (severity, code, where, message) tuples; farm.standard.validate turns them
 into a Report with file paths. The rule for missing values (section 1) is that a key is always
@@ -14,7 +14,7 @@ from . import ids, provenance
 from .issues import ERROR, WARNING
 from .jsonio import is_utc_iso
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 MAX_PAIR_DT_NS = 10_000_000  # section 4
 ENVIRONMENTS = ("hallway", "tube_track")
 ALIGNED_BY = ("realsense_driver", "extraction")
@@ -131,9 +131,9 @@ def check_session(doc: Any, expected_id: str) -> list[Finding]:
     depth = doc.get("depth")
     if _keys(depth, SESSION_DEPTH_KEYS, "session.json depth", out):
         if depth.get("units") != "mm":
-            out.append((ERROR, "depth_units", "session.json depth", "units must be 'mm' (section 5.2)"))
+            out.append((ERROR, "depth_units", "session.json depth", "units must be 'mm' (section 5)"))
         if depth.get("invalid_value") != 0:
-            out.append((ERROR, "depth_units", "session.json depth", "invalid_value must be 0 (section 5.2)"))
+            out.append((ERROR, "depth_units", "session.json depth", "invalid_value must be 0 (section 5)"))
         scale = depth.get("source_depth_scale_m")
         if scale is not None and not (is_number(scale) and scale > 0):
             out.append((ERROR, "depth_units", "session.json depth", "source_depth_scale_m must be a positive number or null"))
@@ -238,7 +238,7 @@ def check_meta(doc: Any, expected_id: str, session_id: str, session_image: tuple
 
 
 def check_tracks(doc: Any, session_id: str) -> list[Finding]:
-    """tracks.json structure (section 8.4). Per-sample box lists are checked against label files by validate."""
+    """tracks.json structure (section 8). Per-sample box lists are checked against label files by validate."""
     out: list[Finding] = []
     if not _keys(doc, TRACKS_KEYS, "tracks.json", out):
         return out

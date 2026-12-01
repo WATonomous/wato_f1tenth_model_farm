@@ -44,11 +44,23 @@ class ApplyTests(unittest.TestCase):
         self.assertIsNone(r["generator"])
         self.assertEqual(prov.check_record(r), [])
 
+    def test_rerun(self):
+        r = prov.apply(prov.empty_record(), "generated", TOOL, date="2026-11-15T10:00:00Z")
+        r = prov.apply(r, "generated", "sam3-autolabel@0.2.0", date="2026-11-15T11:00:00Z")
+        self.assertEqual((r["generator"], len(r["history"])), ("sam3-autolabel@0.2.0", 2))
+        self.assertEqual(prov.check_record(r), [])
+        r = prov.apply(r, "excluded", MEMBER, date="2026-11-15T12:00:00Z", exclusion_reason="duplicate")
+        r = prov.apply(r, "generated", "other-tool@1", date="2026-11-15T13:00:00Z", note="restored")
+        self.assertEqual(r["generator"], "sam3-autolabel@0.2.0")  # a restore generates nothing
+        self.assertEqual(prov.check_record(r), [])
+        r = prov.apply(r, "reviewed", MEMBER, date="2026-11-15T14:00:00Z")
+        with self.assertRaises(prov.ProvenanceError):
+            prov.apply(r, "generated", TOOL, date="2026-11-15T15:00:00Z")
+
     def test_refusals(self):
         gen = prov.apply(prov.empty_record(), "generated", TOOL, date="2026-11-15T10:00:00Z")
         cases = [
             (prov.empty_record(), dict(status="reviewed", by=MEMBER)),         # none -> reviewed
-            (gen, dict(status="generated", by=TOOL)),                          # generated -> generated
             (prov.empty_record(), dict(status="generated", by=MEMBER)),       # a member does not "generate"
             (gen, dict(status="reviewed", by=TOOL)),                           # a tool does not review
             (gen, dict(status="excluded", by=MEMBER)),                         # no reason

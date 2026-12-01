@@ -151,7 +151,7 @@ class PredictionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             run = Path(d) / "20261115_yolo11n-car_v2"
             jsonio.write_json(run / "run.json", {
-                "schema_version": "1.0", "run_id": run.name, "task": "detection", "model": "yolo11n-car",
+                "schema_version": "1.1", "run_id": run.name, "task": "detection", "model": "yolo11n-car",
                 "weights": None, "weights_sha256": None, "tracker": None, "position_method": None,
                 "conf_threshold": 0.25, "created": "2026-11-15T12:00:00Z", "sessions": [SESSION_ID]})
             lines = [predictions.detection_line(sample(i), 1_000 - i, [predictions.detection([0.5, 0.5, 0.1, 0.1], conf=0.9)])

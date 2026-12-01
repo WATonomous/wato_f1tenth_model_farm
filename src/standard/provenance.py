@@ -23,15 +23,15 @@ from .issues import ERROR, WARNING
 from .jsonio import is_utc_iso, utc_now
 
 STATUSES = ("none", "generated", "reviewed", "corrected", "excluded")
-# A label or mask file must exist in these statuses (section 10.3); for "excluded" it may.
+# A label or mask file must exist in these statuses (section 10); for "excluded" it may.
 FILE_STATUSES = frozenset({"generated", "reviewed", "corrected"})
-# Evaluation uses only these (section 10.3).
+# Evaluation uses only these (section 10).
 EVALUATION_STATUSES = frozenset({"reviewed", "corrected"})
 EXCLUSION_REASONS = ("pairing_failed", "motion_blur", "corrupt", "duplicate", "other")
-# Section 10.3. From "excluded" the only way out is back to the status it had before exclusion.
+# Section 10. From "excluded" the only way out is back to the status it had before exclusion.
 TRANSITIONS: dict[str, frozenset[str]] = {
     "none": frozenset({"generated", "corrected", "excluded"}),
-    "generated": frozenset({"reviewed", "corrected", "excluded"}),
+    "generated": frozenset({"generated", "reviewed", "corrected", "excluded"}),  # generated again: a re-run
     "reviewed": frozenset({"corrected", "excluded"}),
     "corrected": frozenset({"corrected", "excluded"}),
 }
@@ -61,7 +61,7 @@ def status_before_exclusion(record: dict) -> str | None:
 
 
 def generator_may_write(record: dict) -> bool:
-    """Section 10.3: a generator re-run overwrites only `generated` annotations (and fills `none`)."""
+    """Section 10: a generator re-run overwrites only `generated` annotations (and fills `none`)."""
     return record.get("status") in ("none", "generated")
 
 
@@ -118,8 +118,8 @@ def apply(record: dict, status: str, by: str, *, date: str | None = None, note: 
     new["status"] = status
     new["updated"] = date
     new["exclusion"] = exclusion
-    if not history:
-        new["generator"] = by if status == "generated" else None
+    if status == "generated" and current != "excluded":  # a restore does not generate anything
+        new["generator"] = by
     return new
 
 
@@ -199,12 +199,15 @@ def check_record(record: Any) -> list[tuple[str, str, str]]:
         add(ERROR, "provenance_status", f"status {status!r} is not the last history status {last.get('status')!r}")
     if record.get("updated") != last.get("date"):
         add(ERROR, "provenance_updated", f"updated {record.get('updated')!r} is not the last history date {last.get('date')!r}")
-    first = history[0]
-    expected_generator = first.get("by") if first.get("status") == "generated" else None
+    expected_generator, before = None, "none"
+    for entry in history:  # the latest generated entry that is not a restore
+        if entry.get("status") == "generated" and before != "excluded":
+            expected_generator = entry.get("by")
+        before = entry.get("status")
     if record.get("generator") != expected_generator:
         add(ERROR, "provenance_generator",
             f"generator is {record.get('generator')!r} but should be {expected_generator!r} "
-            "(the tool of the first history entry if it was generated, else null)")
+            "(the latest tool that generated it, else null)")
 
     exclusion = record.get("exclusion")
     if status == "excluded":

@@ -21,7 +21,7 @@ from .issues import Report
 from .jsonio import read_json
 from .layout import SAMPLE_DIRS, SESSION_FILES, SessionDir
 
-# What each image kind must be (sections 5.1, 5.2, 9.1): (bit depth, PNG colour type, description)
+# What each image kind must be (sections 5 and 9): (bit depth, PNG colour type, description)
 _PNG_KINDS = {
     "rgb": (8, 2, "8-bit 3-channel RGB"),
     "depth": (16, 0, "16-bit 1-channel greyscale"),
@@ -119,7 +119,7 @@ def validate_session(session_dir: str | os.PathLike, *, check_mask_values: bool 
         if tracks_doc is not None:
             _add(report, schema.check_tracks(tracks_doc, sid))
     elif files["labels"]:
-        report.error("missing_file", "tracks.json", "is missing but the session has label files (section 8.4)")
+        report.error("missing_file", "tracks.json", "is missing but the session has label files (section 8)")
     track_ids = tracks_doc.get("tracks") if isinstance(tracks_doc, dict) and isinstance(tracks_doc.get("tracks"), dict) else {}
     track_boxes = tracks_doc.get("boxes") if isinstance(tracks_doc, dict) and isinstance(tracks_doc.get("boxes"), dict) else {}
 
@@ -151,7 +151,7 @@ def validate_session(session_dir: str | os.PathLike, *, check_mask_values: bool 
         det = annotations.get("detection", {}).get("status") if isinstance(annotations.get("detection"), dict) else None
         seg = annotations.get("segmentation", {}).get("status") if isinstance(annotations.get("segmentation"), dict) else None
 
-        # Label file (section 8.3) and its tracks.json entry
+        # Label file (section 8) and its tracks.json entry
         rel_label = f"labels/{stem}.txt"
         has_label = stem in files["labels"]
         _file_rule(report, rel_label, has_label, det, "detection")
@@ -167,7 +167,7 @@ def validate_session(session_dir: str | os.PathLike, *, check_mask_values: bool 
                     _add(report, schema.check_box_entries(track_boxes[stem], labels.count_label_lines(text),
                                                           track_ids, stem, size))
 
-        # Mask file (section 9.1)
+        # Mask file (section 9)
         rel_mask = f"masks/{stem}.png"
         has_mask = stem in files["masks"]
         _file_rule(report, rel_mask, has_mask, seg, "segmentation")
@@ -182,7 +182,7 @@ def validate_session(session_dir: str | os.PathLike, *, check_mask_values: bool 
 
 
 def _file_rule(report: Report, rel: str, exists: bool, status, kind: str) -> None:
-    """Section 10.3: the file exists for generated/reviewed/corrected, not for none; excluded may keep it."""
+    """Section 10: the file exists for generated/reviewed/corrected, not for none; excluded may keep it."""
     if status not in provenance.STATUSES:
         return  # the bad record was already reported
     if status in provenance.FILE_STATUSES and not exists:
@@ -196,7 +196,7 @@ def validate_prediction_run(run_dir: str | os.PathLike, *, check_mask_values: bo
     root = Path(run_dir)
     report = Report(str(root))
     if not (root / "run.json").is_file():
-        report.error("missing_file", "run.json", "is missing (section 11.1)")
+        report.error("missing_file", "run.json", "is missing (section 11)")
         return report
     run = _load_json(root / "run.json", report, "run.json")
     if run is None:
