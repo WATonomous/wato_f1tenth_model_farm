@@ -3,6 +3,9 @@
     farm validate data/datasets/20261006_e7-hallway_r03      one session
     farm validate data                                       every session and prediction run
     farm validate --json --quiet data/predictions/<run_id>   machine-readable, errors only
+    farm autolabel plan <session_id>                 what a run would do (no GPU, writes nothing)
+    farm autolabel detect <run> [--dry-run]          a finished run -> labels/ and tracks.json
+    farm autolabel segment <run> [--dry-run]         a finished run -> masks/
 
 Exit status: 0 when nothing has errors, 1 when something does, 2 for a usage error.
 """
@@ -39,6 +42,27 @@ def _validate(args: argparse.Namespace) -> int:
     return 0 if all(r.ok for r in reports) else 1
 
 
+def _autolabel(args: argparse.Namespace) -> int:
+    from .autolabel.runs import Run, load_config, plan_chunks
+    from .standard.layout import SessionDir
+
+    if args.step == "plan":
+        cfg, session = load_config(args.config), SessionDir.for_id(args.target)
+        chunks = plan_chunks(len(session.sample_ids()), cfg["chunks"]["size"], cfg["chunks"]["overlap"])
+        prompts = cfg["detection"]["prompts"] + [p for g in cfg["segmentation"]["groups"].values() for p in g]
+        print(f"{session.id}: {len(session.sample_ids())} samples, {len(chunks)} chunks, {len(prompts)} prompts")
+        return 0 if chunks else 2
+    run = Run(data_dir() / "autolabel" / args.target)
+    session = SessionDir.for_id(run.info["session_id"])
+    cfg = load_config(args.config) if args.config else None
+    if args.step == "detect":
+        from .autolabel.detect import compose_detection as step
+    else:
+        from .autolabel.segment import compose_segmentation as step
+    print(json.dumps(step(run, session, cfg=cfg, dry_run=args.dry_run), indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="farm", description="WATonomous F1TENTH model farm")
     parser.add_argument("--version", action="version", version=f"farm {__version__}")
@@ -51,6 +75,13 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--quiet", action="store_true", help="show errors only, not warnings")
     v.add_argument("--no-mask-values", action="store_true", help="skip decoding masks to check their values")
     v.set_defaults(func=_validate)
+
+    a = sub.add_parser("autolabel", help="SAM3 pre-labels (needs ./setup_env.sh --extras autolabel)")
+    a.add_argument("step", choices=("plan", "detect", "segment"))
+    a.add_argument("target", help="plan: a session ID; detect and segment: a run in data/autolabel/")
+    a.add_argument("--config", help="another config.toml (default: the run's own, or the packaged one)")
+    a.add_argument("--dry-run", action="store_true", help="print the summary, write nothing")
+    a.set_defaults(func=_autolabel)
 
     args = parser.parse_args(argv)
     return args.func(args)

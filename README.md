@@ -24,9 +24,9 @@ python -B -m unittest discover -s tests -t .   # CPU tests
 
 | Path | What |
 | --- | --- |
-| `docs/data-standard.md` | The Data Standard (version 1.0): every format, ID and rule. Changes need lead approval and a version bump |
+| `docs/data-standard.md` | The Data Standard (version 1.1): every format, ID and rule. Changes need lead approval and a version bump |
 | `docs/examples/` | Small examples of each format |
-| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `extractor/` and `autolabel/` (not built yet) |
+| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (CPU part built), `extractor/` (not built yet) |
 | `tests/` | CPU tests (`python -B -m unittest discover -s tests -t .`) |
 | `data/` | `DATA_DIR`: recordings, datasets, predictions. Git-ignored |
 | `AGENTS.md`, `agents/` | Instructions for AI coding agents (and a good map for people too) |
@@ -71,5 +71,5 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | --- | --- |
 | Data Standard library and validator | Built |
 | WATcloud job tool (GPU jobs without hogging the cluster) | Planned |
-| Auto-labelling (SAM3 pre-labels, review in CVAT) | Planned |
+| Auto-labelling | Labels and masks from SAM3 results: built. SAM3 adapter, SigLIP2 check, CVAT: not yet |
 | Bag extraction, training | Owned by team members |

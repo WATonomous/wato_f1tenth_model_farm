@@ -1,0 +1,33 @@
+# Auto-labeller settings. Thresholds apply after SAM3, so changing them needs no new run; prompts do.
+
+[chunks]
+size = 500
+overlap = 10
+
+[detection]
+prompts = ["radio controlled car", "robot car"]   # synonyms of the one class, car
+min_score = 0.40          # best score of a track
+min_frames = 2            # shorter tracks are dropped
+min_side = 4              # px
+same_iou = 0.6            # two boxes of one car (synonym prompts)
+same_share = 0.5          # ...on at least this share of the shorter track's frames
+ego_overlap = 0.5         # drop boxes at least this far inside the ego region
+
+[segmentation]
+min_score = 0.40
+min_floor = 0.02          # share of the frame; less floor than this: no mask, flagged
+min_area = 400            # px; smaller pieces of floor are dropped
+fill_holes = 300          # px; smaller holes (glare) are filled unless something was found there
+max_overlap = 0.5         # ignore an obstacle region covering more than this share of the floor (SAM3 answered "floor")
+far_m = 5.0
+touch = 10                # px; how close a thing must be to the floor to stand on it
+tube_gap = 12             # px; gaps between tubes the flood fill must not leak through
+
+[segmentation.groups]     # region prompts; `floor` is drivable, every other group cuts it
+floor = ["floor"]
+tube = ["orange ventilation duct", "orange flexible tube"]
+fixed = ["wall", "door"]                              # stays 0 beyond far_m
+thing = ["furniture", "person", "bag", "box", "cable", "trash bin"]   # on the floor: ignore beyond far_m
+
+[ego]
+polygons = []             # the recording car in view: polygons of [x, y] as fractions of the frame

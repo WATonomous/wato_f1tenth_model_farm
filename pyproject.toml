@@ -17,6 +17,9 @@ dependencies = [
     "pillow>=10,<13",
 ]
 
+[project.optional-dependencies]
+autolabel = ["scipy>=1.14"]   # CPU part; the SAM3 adapter will add its own group
+
 [project.scripts]
 farm = "farm.cli:main"
 
@@ -25,3 +28,4 @@ farm = "farm.cli:main"
 # Add each new folder under src/ to this list.
 package-dir = { "farm" = "src" }
 packages = ["farm", "farm.standard", "farm.extractor", "farm.autolabel"]
+package-data = { "farm.autolabel" = ["config.toml"] }
