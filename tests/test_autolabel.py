@@ -240,6 +240,22 @@ class DetectTests(unittest.TestCase):
             self.assertEqual(tracks["boxes"][run.info["samples"][0]][0]["track_id"], 2)
             self.assertEqual([str(i) for i in validate_session(s.root).issues], [])
 
+    def test_track_ids_are_never_reused(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = make_session(Path(d))
+            nothing = lambda ids: ({"sample_id": i, "objects": [], "regions": []} for i in ids)
+            seen = set()
+            for fill in (backend, backend, nothing, backend):
+                run = Run.create(s, load_config(), d)
+                run.fill(fill)
+                compose_detection(run, s)
+                doc = jsonio.read_json(s.tracks_json)
+                now = {e["track_id"] for entries in doc["boxes"].values() for e in entries}
+                self.assertFalse(now & seen)
+                seen |= now
+                self.assertFalse(validate_session(s.root).errors)
+            self.assertEqual(len(seen), 3)
+
     def test_ego_short_tracks_and_flags(self):
         with tempfile.TemporaryDirectory() as d:
             s = make_session(Path(d))

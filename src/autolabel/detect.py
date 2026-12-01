@@ -48,11 +48,12 @@ def compose_detection(run: Run, session: SessionDir, *, cfg: dict | None = None,
     doc = jsonio.read_json(session.tracks_json) if session.tracks_json.is_file() else schema.new_tracks(session.id)
     writable = [s for s in run.info["samples"]
                 if s in metas and provenance.generator_may_write(metas[s]["annotations"]["detection"])]
-    # What people reviewed stays, with its track ids; ours are numbered after every id ever used.
+    # What people reviewed stays, with its track ids; ours are numbered after every id ever used. The highest id stays
+    # in the file even without boxes, so no id is ever used twice.
     doc["boxes"] = {s: b for s, b in doc["boxes"].items() if s not in writable}
     used = {str(e["track_id"]) for entries in doc["boxes"].values() for e in entries}
     highest = max((int(t) for t in doc["tracks"]), default=0)
-    doc["tracks"] = {t: v for t, v in doc["tracks"].items() if t in used}
+    doc["tracks"] = {t: v for t, v in doc["tracks"].items() if t in used or int(t) == highest}
 
     doubts: dict[int, str | None] = {}
     per_sample: dict[str, list[tuple[int, list[float]]]] = {s: [] for s in writable}

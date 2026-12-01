@@ -17,7 +17,7 @@ MEMBER = "muhtasim001"
 
 def session_doc(session_id: str = SESSION_ID, width: int = W, height: int = H) -> dict:
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "session_id": session_id,
         "environment": "hallway",
         "location": session_id.split("_")[1],

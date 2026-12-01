@@ -1,4 +1,4 @@
-"""The Data Standard (docs/data-standard.md, version 1.1) as a library.
+"""The Data Standard (docs/data-standard.md, version 1.2) as a library.
 
 Every script that reads or writes data goes through this package, so the formats stay exactly
 as the standard defines them.

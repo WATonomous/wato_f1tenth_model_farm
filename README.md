@@ -24,7 +24,7 @@ python -B -m unittest discover -s tests -t .   # CPU tests
 
 | Path | What |
 | --- | --- |
-| `docs/data-standard.md` | The Data Standard (version 1.1): every format, ID and rule. Changes need lead approval and a version bump |
+| `docs/data-standard.md` | The Data Standard (version 1.2): every format, ID and rule. Changes need lead approval and a version bump |
 | `docs/reviewer-guide.md` | Reviewing drafts in CVAT |
 | `docs/examples/` | Small examples of each format |
 | `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (CPU part built), `cvat/` (review round trip), `extractor/` (not built yet) |

@@ -1,6 +1,6 @@
 # Data Standard
 
-Version: 1.1. Everything that reads or writes data here follows this file. Use `farm.standard` (it writes these
+Version: 1.2. Everything that reads or writes data here follows this file. Use `farm.standard` (it writes these
 formats) and check with `farm validate` (it enforces them). Changes need lead approval and a version bump.
 Full JSON examples: [`examples/`](examples/).
 
@@ -8,7 +8,7 @@ Full JSON examples: [`examples/`](examples/).
 
 - Timestamps: integer ns from `header.stamp` (never bag time), fields end in `_ns`. Dates: ISO 8601 UTC.
 - Metres in JSON (`_m`), depth images in mm. Pixels: origin top-left, x right, y down. Camera frame: optical (z forward).
-- JSON: UTF-8, 2-space indent; unknown values are `null`, never left out. `schema_version` is `"1.1"`.
+- JSON: UTF-8, 2-space indent; unknown values are `null`, never left out. `schema_version` is `"1.2"`.
 - People are GitHub usernames; tools are `<name>@<version>`.
 
 ## 2. IDs
@@ -28,6 +28,7 @@ datasets/<session_id>/
   labels/<sample_id>.txt                only when detection is annotated
   masks/<sample_id>.png                 only when segmentation is annotated
 predictions/<run_id>/                   model outputs; never written into datasets/
+autolabel/<run>/  cvat/<export>/        working files of the labelling tools; not part of a dataset
 ```
 
 Training builds its own views (symlinks, file lists); it never moves or edits these files.
@@ -63,14 +64,14 @@ IDs, timestamps, `pair_dt_ns` (depth minus RGB), image size, depth `valid_fracti
 | Extent | Amodal and tight: the whole car, including hidden parts (estimate them). No padding |
 | Includes | Body, wheels, lidar, compute, deck, mounts, bumpers. Not loose cables, antennas, flags, or a hand |
 | Occluded | Less than about half visible: `occluded: true`. No visible pixels: no box |
-| Image edge | Clip the box, set `truncated: true`, keep the full box in `unclipped_xyxy_px` |
+| Image edge | From 1 px past the edge: clip the box, set `truncated: true`, keep the full box in `unclipped_xyxy_px` |
 | Size | No minimum: box every car you can identify |
 
 `labels/<sample_id>.txt` is YOLO: `0 cx cy w h`, normalised, six decimals, one line per car. Empty file = no cars.
 
 `tracks.json` has one entry per label line, in order: `line`, `track_id`, `occluded`, `truncated`,
 `unclipped_xyxy_px`. Keep them in sync. A physical car keeps one `track_id` (positive integer) for the session; unsure
-= new ID. Optional `subtype` per track: `rc_car` or `f1tenth`.
+= new ID. An ID is never reused, even when its boxes are gone. Optional `subtype` per track: `rc_car` or `f1tenth`.
 
 ## 9. Segmentation: drivable area
 
@@ -98,6 +99,8 @@ Floor under furniture is drivable only with clear room for the car. Label depth 
 - The record holds `status`, `generator` (latest tool to generate it, or null), `updated`, `exclusion`, and `history`
   (append only: `status`, `by`, `date`, `note`).
 - A tool only writes over `none` and `generated`. It never touches `reviewed`, `corrected` or `excluded`.
+- `by` names who did it. Reviews carry the reviewer's GitHub username, so feedback reaches the right person; a tool may
+  record `reviewed` or `corrected` only for a member named by whoever runs it (`farm cvat import --by`).
 - Files exist for `generated`, `reviewed` and `corrected`, and not for `none`.
 - Exclusion reasons: `pairing_failed`, `motion_blur`, `corrupt`, `duplicate`, `other` (needs a note).
 - Evaluate only on `reviewed` and `corrected`. Training configs say which statuses they use.
