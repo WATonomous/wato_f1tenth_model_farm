@@ -70,6 +70,6 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | Part | State |
 | --- | --- |
 | Data Standard library and validator | Built |
-| WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built, not yet run on the cluster |
+| WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built, run on the cluster; the watchdog's idle reading is untested with a real GPU job |
 | Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check, CVAT: not yet |
 | Bag extraction, training | Owned by team members |
