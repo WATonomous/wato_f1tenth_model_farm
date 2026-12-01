@@ -46,9 +46,15 @@ a final newline, unknown fields).
 `generated` annotations, on CPU, and list doubtful samples in the run's `flags-*.json`. Settings: `config.toml`.
 Floor distances come from a fitted ground plane (`floor`), because raw depth is wrong on shiny floors.
 
+## `farm.jobs`
+
+`submit` sends a labelling run to WATcloud over SSH: always a GPU slice, a time limit and one job per person. It shows the job
+unless given `--submit` (ask first). `watch` runs inside the job and ends it after 30 min without GPU work (10 min start-up
+grace, `touch ~/f1t-jobs/keep-<job id>` to keep it) or when it goes over its slice; `farm autolabel run --max-vram` caps
+PyTorch below that. It expects the workspace of the car stack's `agents/workflows/watcloud.md`.
+
 ## Not here yet
 
-- **WATcloud job tool**: GPU jobs with presets, a per-user budget and an idle watchdog.
 - **Auto-labelling**: the SigLIP2 check and the CVAT round trip.
 - **Bag extraction and training**: owned by team members, built by them.
 

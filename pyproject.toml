@@ -34,5 +34,5 @@ farm = "farm.cli:main"
 # src/ is the `farm` package: src/standard/ imports as farm.standard, src/extractor/ as farm.extractor.
 # Add each new folder under src/ to this list.
 package-dir = { "farm" = "src" }
-packages = ["farm", "farm.standard", "farm.extractor", "farm.autolabel"]
+packages = ["farm", "farm.standard", "farm.extractor", "farm.autolabel", "farm.jobs"]
 package-data = { "farm.autolabel" = ["config.toml"] }

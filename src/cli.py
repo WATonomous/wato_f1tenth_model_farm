@@ -7,6 +7,8 @@
     farm autolabel run <session_id> --weights sam3.pt   SAM3 on the GPU (ask first); --resume <run> continues one
     farm autolabel detect <run> [--dry-run]          a finished run -> labels/ and tracks.json
     farm autolabel segment <run> [--dry-run]         a finished run -> masks/
+    farm job label <session_id> [--submit]           the same run as a WATcloud job (shown, not sent, without --submit)
+    farm job status | logs <id> | cancel <id> | pull <run>
 
 Exit status: 0 when nothing has errors, 1 when something does, 2 for a usage error.
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__
@@ -70,6 +73,12 @@ def _autolabel(args: argparse.Namespace) -> int:
                 return 2
         if not args.allow_shared_gpu:
             require_free_gpu(args.device)
+        if args.max_vram:
+            import torch
+
+            # A slice of a shared GPU is not enforced by SLURM, so keep to it here.
+            torch.cuda.set_per_process_memory_fraction(
+                min(1.0, args.max_vram * 2**20 / torch.cuda.get_device_properties(int(args.device)).total_memory), int(args.device))
         if not args.resume:
             backend = Sam3(session, load_config(args.config), args.weights, mode=args.mode, device=args.device)
             run = Run.create(session, backend.config, mode=args.mode, limit=args.limit, weights=args.weights)
@@ -86,6 +95,44 @@ def _autolabel(args: argparse.Namespace) -> int:
     else:
         from .autolabel.segment import compose_segmentation as step
     print(json.dumps(step(run, session, cfg=cfg, dry_run=args.dry_run), indent=2))
+    return 0
+
+
+def _job(args: argparse.Namespace) -> int:
+    from .jobs import submit as jobs
+    from .standard.layout import SessionDir
+
+    if args.step == "watch":
+        from pathlib import Path
+
+        from .jobs.watch import run
+
+        if not args.cmd:
+            print("watch needs a command after --", file=sys.stderr)
+            return 2
+        cmd = args.cmd[1:] if args.cmd[0] == "--" else args.cmd
+        return run(cmd, args.vram, keep=Path(args.keep) if args.keep else None)
+    try:
+        if args.step == "label":
+            job = jobs.Label(args.session, args.mode, args.vram, args.time, args.cpus, args.mem, args.gpu, args.limit, args.resume)
+            if not args.submit:
+                print(job.script())
+                print(jobs.dry_run(args.host, job))
+                print("not sent; add --submit to send it")
+                return 0
+            print("queued as", jobs.submit(args.host, job, SessionDir.for_id(args.session).root))
+        elif args.step == "status":
+            print(jobs.status(args.host))
+        elif args.step == "logs":
+            print(jobs.logs(args.host, args.job))
+        elif args.step == "cancel":
+            jobs.cancel(args.host, args.job)
+            print("cancelled", args.job)
+        else:
+            print(jobs.pull(args.host, args.run, data_dir() / "autolabel"))
+    except jobs.JobError as e:
+        print(f"farm job: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -113,7 +160,33 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--limit", type=int, help="run: only the first N samples")
     a.add_argument("--device", default="0", help="run: GPU index")
     a.add_argument("--allow-shared-gpu", action="store_true", help="run: start even if another process uses the GPU")
+    a.add_argument("--max-vram", type=int, metavar="MIB", help="run: use at most this much of the GPU's memory")
     a.set_defaults(func=_autolabel)
+
+    j = sub.add_parser("job", help="labelling as WATcloud jobs (over SSH; ask before --submit)").add_subparsers(dest="step", required=True)
+    host = argparse.ArgumentParser(add_help=False)
+    host.add_argument("--host", default=os.environ.get("FARM_HOST", "watcloud"), help="SSH alias (default: FARM_HOST or watcloud)")
+    n = j.add_parser("label", parents=[host])
+    n.add_argument("session")
+    n.add_argument("--mode", choices=("video", "image"), default="video")
+    n.add_argument("--vram", type=int, default=10240, help="MiB of one GPU (default 10240)")
+    n.add_argument("--time", default="01:00:00", help="HH:MM:SS, at most 24:00:00 (default 01:00:00)")
+    n.add_argument("--cpus", type=int, default=4)
+    n.add_argument("--mem", type=int, default=16, help="GB (default 16)")
+    n.add_argument("--gpu", help="GPU type, such as rtx_4090 (default: any)")
+    n.add_argument("--limit", type=int)
+    n.add_argument("--resume", metavar="RUN")
+    n.add_argument("--submit", action="store_true", help="send it; without this it is only shown")
+    j.add_parser("status", parents=[host])
+    for name in ("logs", "cancel"):
+        j.add_parser(name, parents=[host]).add_argument("job")
+    j.add_parser("pull", parents=[host]).add_argument("run")
+    w = j.add_parser("watch", help="run a command inside a job; ends it when idle or over its GPU slice")
+    w.add_argument("--vram", type=int, required=True)
+    w.add_argument("--keep")
+    w.add_argument("cmd", nargs=argparse.REMAINDER)
+    for p in j.choices.values():
+        p.set_defaults(func=_job)
 
     args = parser.parse_args(argv)
     return args.func(args)
