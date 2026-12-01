@@ -5,8 +5,11 @@
     farm validate --json --quiet data/predictions/<run_id>   machine-readable, errors only
     farm autolabel plan <session_id>                 what a run would do (no GPU, writes nothing)
     farm autolabel run <session_id> --weights sam3.pt   SAM3 on the GPU (ask first); --resume <run> continues one
+    farm autolabel verify <run> --weights <siglip2 folder>   SigLIP2 checks its car tracks on the GPU (ask first)
     farm autolabel detect <run> [--dry-run]          a finished run -> labels/ and tracks.json
     farm autolabel segment <run> [--dry-run]         a finished run -> masks/
+    farm cvat export <session_id>                    generated drafts -> files for a CVAT task
+    farm cvat import <export> <zip> --by <github name>   a CVAT export -> reviewed / corrected (--dry-run first)
     farm job label <session_id> [--submit]           the same run as a WATcloud job (shown, not sent, without --submit)
     farm job status | logs <id> | cancel <id> | pull <run>
 
@@ -46,6 +49,19 @@ def _validate(args: argparse.Namespace) -> int:
     return 0 if all(r.ok for r in reports) else 1
 
 
+def _claim_gpu(args: argparse.Namespace) -> None:
+    from .autolabel.sam3 import require_free_gpu
+
+    if not args.allow_shared_gpu:
+        require_free_gpu(args.device)
+    if args.max_vram:
+        import torch
+
+        # A slice of a shared GPU is not enforced by SLURM, so keep to it here.
+        torch.cuda.set_per_process_memory_fraction(
+            min(1.0, args.max_vram * 2**20 / torch.cuda.get_device_properties(int(args.device)).total_memory), int(args.device))
+
+
 def _autolabel(args: argparse.Namespace) -> int:
     from .autolabel.runs import Run, load_config, plan_chunks
     from .standard.layout import SessionDir
@@ -57,7 +73,7 @@ def _autolabel(args: argparse.Namespace) -> int:
         print(f"{session.id}: {len(session.sample_ids())} samples, {len(chunks)} chunks, {len(prompts)} prompts")
         return 0 if chunks else 2
     if args.step == "run":
-        from .autolabel.sam3 import Sam3, require_free_gpu
+        from .autolabel.sam3 import Sam3
 
         if not args.weights:
             print("run needs --weights <sam3.pt>", file=sys.stderr)
@@ -71,14 +87,7 @@ def _autolabel(args: argparse.Namespace) -> int:
             if args.config or args.limit or args.mode != run.info["mode"]:
                 print(f"a resumed run keeps its settings (mode {run.info['mode']})", file=sys.stderr)
                 return 2
-        if not args.allow_shared_gpu:
-            require_free_gpu(args.device)
-        if args.max_vram:
-            import torch
-
-            # A slice of a shared GPU is not enforced by SLURM, so keep to it here.
-            torch.cuda.set_per_process_memory_fraction(
-                min(1.0, args.max_vram * 2**20 / torch.cuda.get_device_properties(int(args.device)).total_memory), int(args.device))
+        _claim_gpu(args)
         if not args.resume:
             backend = Sam3(session, load_config(args.config), args.weights, mode=args.mode, device=args.device)
             run = Run.create(session, backend.config, mode=args.mode, limit=args.limit, weights=args.weights)
@@ -90,12 +99,46 @@ def _autolabel(args: argparse.Namespace) -> int:
     run = Run(data_dir() / "autolabel" / args.target)
     session = SessionDir.for_id(run.info["session_id"])
     cfg = load_config(args.config) if args.config else None
+    if args.step == "verify":
+        from .autolabel import verify
+        from .autolabel.detect import car_tracks
+
+        if not args.weights:
+            print("verify needs --weights <siglip2 folder>", file=sys.stderr)
+            return 2
+        cfg = cfg or run.info["config"]
+        settings, image = verify.settings(cfg), session.samples()[0]["image"]
+        scorer = verify.Siglip2(args.weights, max_patches=settings["scoring"]["max_patches"], device=args.device)
+        tracks = car_tracks(run, cfg, image["width"], image["height"])
+        if not args.dry_run:
+            _claim_gpu(args)
+        print(json.dumps(verify.score_tracks(run, session, tracks, settings, scorer, dry_run=args.dry_run), indent=2))
+        return 0
     if args.step == "detect":
         from .autolabel.detect import compose_detection as step
     else:
         from .autolabel.segment import compose_segmentation as step
     print(json.dumps(step(run, session, cfg=cfg, dry_run=args.dry_run), indent=2))
     return 0
+
+
+def _cvat(args: argparse.Namespace) -> int:
+    from .cvat.export import export
+    from .cvat.importer import import_review
+    from .standard.layout import SessionDir
+
+    try:
+        if args.step == "export":
+            summary = export(SessionDir.for_id(args.session), kinds=args.kind, statuses=args.status, samples=args.samples,
+                             runs=args.run, flagged=args.flagged, limit=args.limit, dry_run=args.dry_run)
+        else:
+            summary = import_review(args.export, args.file, args.by, all_frames=args.all_frames,
+                                    overwrite_corrected=args.overwrite_corrected, dry_run=args.dry_run)
+    except (ValueError, OSError) as e:
+        print(f"farm cvat: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(summary, indent=2))
+    return 1 if summary.get("skipped") or summary.get("validation_errors") else 0
 
 
 def _job(args: argparse.Namespace) -> int:
@@ -150,18 +193,39 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(func=_validate)
 
     a = sub.add_parser("autolabel", help="SAM3 pre-labels (needs ./setup_env.sh --extras autolabel)")
-    a.add_argument("step", choices=("plan", "run", "detect", "segment"))
-    a.add_argument("target", help="plan and run: a session ID; detect and segment: a run in data/autolabel/")
+    a.add_argument("step", choices=("plan", "run", "verify", "detect", "segment"))
+    a.add_argument("target", help="plan and run: a session ID; verify, detect and segment: a run in data/autolabel/")
     a.add_argument("--config", help="another config.toml (default: the run's own, or the packaged one)")
     a.add_argument("--dry-run", action="store_true", help="print the summary, write nothing")
-    a.add_argument("--weights", help="run: the SAM3 checkpoint")
+    a.add_argument("--weights", help="run: the SAM3 checkpoint; verify: the SigLIP2 folder")
     a.add_argument("--mode", choices=("video", "image"), default="video", help="run: how cars are found (default video)")
     a.add_argument("--resume", metavar="RUN", help="run: continue this run")
     a.add_argument("--limit", type=int, help="run: only the first N samples")
-    a.add_argument("--device", default="0", help="run: GPU index")
-    a.add_argument("--allow-shared-gpu", action="store_true", help="run: start even if another process uses the GPU")
-    a.add_argument("--max-vram", type=int, metavar="MIB", help="run: use at most this much of the GPU's memory")
+    a.add_argument("--device", default="0", help="run, verify: GPU index")
+    a.add_argument("--allow-shared-gpu", action="store_true", help="run, verify: start even if another process uses the GPU")
+    a.add_argument("--max-vram", type=int, metavar="MIB", help="run, verify: use at most this much of the GPU's memory")
     a.set_defaults(func=_autolabel)
+
+    c = sub.add_parser("cvat", help="send drafts to CVAT and bring reviews back (files only)")
+    c = c.add_subparsers(dest="step", required=True)
+    e = c.add_parser("export", help="write images.zip, annotations.xml and labels.json to data/cvat/")
+    e.add_argument("session")
+    e.add_argument("--kind", nargs="+", choices=("detection", "segmentation"), default=("detection", "segmentation"))
+    e.add_argument("--status", nargs="+", choices=("none", "generated", "reviewed", "corrected"), default=("generated",),
+                   help="only annotations with these statuses (default generated)")
+    e.add_argument("--samples", nargs="+", metavar="ID", help="only these samples")
+    e.add_argument("--run", nargs="+", default=(), help="auto-label runs whose flags tag the frames")
+    e.add_argument("--flagged", action="store_true", help="only flagged samples (needs --run)")
+    e.add_argument("--limit", type=int, help="only the first N samples in time order")
+    i = c.add_parser("import", help="read a task or job exported as 'CVAT for images 1.1'")
+    i.add_argument("export", help="the export in data/cvat/")
+    i.add_argument("file", help="CVAT's zip, or the annotations.xml in it")
+    i.add_argument("--by", required=True, help="GitHub username of the reviewer")
+    i.add_argument("--all-frames", action="store_true", help="every frame in the file is finished, not only `done` ones")
+    i.add_argument("--overwrite-corrected", action="store_true", help="allow changes to corrected annotations")
+    for p in (e, i):
+        p.add_argument("--dry-run", action="store_true", help="print the summary, write nothing")
+        p.set_defaults(func=_cvat)
 
     j = sub.add_parser("job", help="labelling as WATcloud jobs (over SSH; ask before --submit)").add_subparsers(dest="step", required=True)
     host = argparse.ArgumentParser(add_help=False)

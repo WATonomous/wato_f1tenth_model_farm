@@ -3,6 +3,7 @@
     autolabel.json             session, samples, config, status
     chunks/<n>.jsonl           one line per sample; written whole, so an interrupted run resumes at a chunk
     flags-detection.json, flags-segmentation.json   what the composers want a person to look at
+    verify/<n>.json            SigLIP2's scores (verify.py); dropped-detection.json is what they removed
 
 One line: {"sample_id", "objects": [{"id", "prompt", "score", "box", "rle"}], "regions": [{"prompt", "score", "rle"}]}.
 """

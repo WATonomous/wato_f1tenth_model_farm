@@ -42,6 +42,7 @@ Reasons are in `agents/rules.md`.
 | File | Read it when |
 | --- | --- |
 | `docs/data-standard.md` | Any code that reads or writes data |
+| `docs/reviewer-guide.md` | You send drafts to CVAT or bring reviews back |
 | `agents/architecture.md` | You need the layout, the package's modules or where something goes |
 | `agents/rules.md` | You want the reason behind a hard rule |
 | `agents/workflows/data-standard.md` | You use the library, validate data, or need to change the standard |

@@ -4,12 +4,14 @@
 
 ```text
 docs/data-standard.md     the Data Standard, version 1.1 (the contract)
+docs/reviewer-guide.md    how people review drafts in CVAT
 docs/examples/            small examples of every format (images still to be added; see its README)
 src/                      the `farm` package (installed editable by setup_env.sh)
   cli.py                  the `farm` command
   standard/               farm.standard: the Data Standard as a library (below)
   extractor/              farm.extractor: bag extraction (owned by a member, not built yet)
   autolabel/              farm.autolabel: SAM3 results -> labels and masks (below)
+  cvat/                   farm.cvat: drafts to CVAT and reviews back (below)
 data/                     DATA_DIR (git-ignored): recordings/, datasets/, predictions/
 tests/                    CPU tests; helpers.py builds small valid sessions
 environment.yml           conda env: Python 3.12 + pip only
@@ -44,7 +46,16 @@ a final newline, unknown fields).
 
 `sam3` is the GPU step (`farm autolabel run`, needs `./setup_env.sh --extras sam3`; ask first). `runs` stores what it found (`data/autolabel/<run>/`, chunked and resumable). `detect` and `segment` turn a run into
 `generated` annotations, on CPU, and list doubtful samples in the run's `flags-*.json`. Settings: `config.toml`.
+`verify` is an optional GPU step between them (`farm autolabel verify <run>`, needs `--extras siglip2`; ask first): SigLIP2
+scores each car track and stores the logits in the run's `verify/`. `detect` then drops tracks that are clearly something else
+(listed in the run's `dropped-detection.json`) and flags doubtful ones. Not calibrated: no recording with a real car exists.
 Floor distances come from a fitted ground plane (`floor`), because raw depth is wrong on shiny floors.
+
+## `farm.cvat`
+
+Files only, no server or SDK. `export` writes `data/cvat/<export>/`: images with a grey border (CVAT clamps edited boxes to the
+image), CVAT 1.1 annotations, and a hash of every annotation in `export.json`. `importer` reads "CVAT for images 1.1" back:
+`reviewed` when unchanged, `corrected` when not, skipped when the hash no longer fits. `annotations` is the XML.
 
 ## `farm.jobs`
 
@@ -55,7 +66,6 @@ PyTorch below that. It expects the workspace of the car stack's `agents/workflow
 
 ## Not here yet
 
-- **Auto-labelling**: the SigLIP2 check and the CVAT round trip.
 - **Bag extraction and training**: owned by team members, built by them.
 
 ## Car stack interface

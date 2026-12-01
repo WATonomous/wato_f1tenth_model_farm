@@ -30,7 +30,7 @@ def inside(box, mask: np.ndarray) -> float:
 
 
 def build_tracks(records: Iterable[dict], cfg: dict, ego: np.ndarray | None = None) -> list[dict]:
-    """Tracks [{"score", "boxes": {sample_id: box}}] in order of appearance, synonyms merged."""
+    """Tracks [{"ids", "score", "boxes": {sample_id: box}}] in order of appearance, synonyms merged."""
     tracks: dict[int, dict] = {}
     order: dict[str, int] = {}
     for n, record in enumerate(records):
@@ -41,7 +41,7 @@ def build_tracks(records: Iterable[dict], cfg: dict, ego: np.ndarray | None = No
                 continue
             if ego is not None and inside(box, ego) >= cfg["ego_overlap"]:
                 continue
-            track = tracks.setdefault(obj["id"], {"score": 0.0, "boxes": {}})
+            track = tracks.setdefault(obj["id"], {"ids": [obj["id"]], "score": 0.0, "boxes": {}})
             track["score"] = max(track["score"], obj["score"])
             track["boxes"][record["sample_id"]] = box
     kept: list[dict] = []
@@ -52,6 +52,7 @@ def build_tracks(records: Iterable[dict], cfg: dict, ego: np.ndarray | None = No
             if same and len(same) >= cfg["same_share"] * len(track["boxes"]):
                 for s, box in track["boxes"].items():
                     other["boxes"][s] = union(box, other["boxes"][s]) if s in other["boxes"] else box
+                other["ids"] += track["ids"]
                 other["score"] = max(other["score"], track["score"])
                 break
         else:

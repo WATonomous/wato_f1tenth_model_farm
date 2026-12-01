@@ -25,8 +25,9 @@ python -B -m unittest discover -s tests -t .   # CPU tests
 | Path | What |
 | --- | --- |
 | `docs/data-standard.md` | The Data Standard (version 1.1): every format, ID and rule. Changes need lead approval and a version bump |
+| `docs/reviewer-guide.md` | Reviewing drafts in CVAT |
 | `docs/examples/` | Small examples of each format |
-| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (CPU part built), `extractor/` (not built yet) |
+| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (CPU part built), `cvat/` (review round trip), `extractor/` (not built yet) |
 | `tests/` | CPU tests (`python -B -m unittest discover -s tests -t .`) |
 | `data/` | `DATA_DIR`: recordings, datasets, predictions. Git-ignored |
 | `AGENTS.md`, `agents/` | Instructions for AI coding agents (and a good map for people too) |
@@ -70,6 +71,7 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | Part | State |
 | --- | --- |
 | Data Standard library and validator | Built |
-| WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built, run on the cluster; the watchdog's idle reading is untested with a real GPU job |
-| Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check, CVAT: not yet |
+| WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built and run on the cluster; not yet on a card another job is using |
+| Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check (`farm autolabel verify`): built, never run on the real model, thresholds not calibrated |
+| CVAT round trip (`farm cvat export`, `import`) | Built, CPU-tested on files; not yet opened in a real CVAT |
 | Bag extraction, training | Owned by team members |
