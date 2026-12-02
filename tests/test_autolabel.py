@@ -139,13 +139,13 @@ class FakePredictor:
 
     def __call__(self, source, text, stream=False):
         if stream:
-            return (FakeResult([[10 + n, 80, 29 + n, 94, 7, 0.9, 1]], [rect(10 + n, 80, 30 + n, 95)]) for n in range(3))
+            return (FakeResult([[10 + n, 80, 29 + n, 94, 7, 0.9, 0]], [rect(10 + n, 80, 30 + n, 95)]) for n in range(3))
         rows, masks = [], []
         for i, prompt in enumerate(text):
             if prompt == "floor":
                 rows.append([0, 0, 1, 1, 0.98, i])
                 masks.append(FLOOR)
-            elif prompt == "robot car":
+            elif prompt == "toy car":
                 n = int(Path(source).stem[-6:])
                 rows.append([0, 0, 1, 1, 0.8, i])
                 masks.append(rect(10 + n, 80, 30 + n, 95))
@@ -173,7 +173,7 @@ class Sam3Tests(unittest.TestCase):
                 self.assertEqual(FakePredictor.made, [first, "SAM3SemanticPredictor"])
                 records = list(run.records())
                 self.assertEqual([o["box"] for o in records[2]["objects"]], [[12.0, 80.0, 32.0, 95.0]])
-                self.assertEqual(records[0]["objects"][0]["prompt"], "robot car")
+                self.assertEqual(records[0]["objects"][0]["prompt"], "toy car")
                 self.assertEqual(len({r["objects"][0]["id"] for r in records}), 1)
                 self.assertEqual([r["prompt"] for r in records[0]["regions"]], ["floor"])
                 self.assertEqual(compose_detection(run, s)["tracks"], 1)
@@ -255,6 +255,14 @@ class DetectTests(unittest.TestCase):
                 seen |= now
                 self.assertFalse(validate_session(s.root).errors)
             self.assertEqual(len(seen), 3)
+
+    def test_parts_of_a_car_are_not_cars(self):
+        cfg = load_config()["detection"]
+        car, top, behind = (40, 70, 100, 110), (50, 70, 90, 85), (60, 72, 80, 90)
+        frames = [{"sample_id": f"s{i}", "objects": [obj(0, car), obj(1, top)] + ([obj(2, behind)] if i < 3 else [])} for i in range(3)]
+        frames.append({"sample_id": "s3", "objects": [obj(0, car), obj(2, (200, 72, 220, 90))]})  # the second car, alone
+        tracks = build_tracks(frames, cfg)
+        self.assertEqual(sorted(t["ids"][0] for t in tracks), [0, 2])
 
     def test_ego_short_tracks_and_flags(self):
         with tempfile.TemporaryDirectory() as d:

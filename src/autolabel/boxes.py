@@ -21,6 +21,12 @@ def union(a, b) -> list[float]:
     return [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
 
 
+def inside_box(a, b) -> float:
+    """Share of box a that lies inside box b."""
+    inter = max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    return inter / area(a) if area(a) > 0 else 0.0
+
+
 def inside(box, mask: np.ndarray) -> float:
     """Share of the box covered by a mask."""
     h, w = mask.shape
@@ -58,4 +64,13 @@ def build_tracks(records: Iterable[dict], cfg: dict, ego: np.ndarray | None = No
         else:
             kept.append(track)
     kept = [t for t in kept if t["score"] >= cfg["min_score"] and len(t["boxes"]) >= cfg["min_frames"]]
+    # SAM3 sometimes also finds a part of a car (its top, its wheels). A track that is only ever inside a bigger car's box
+    # is such a part; a second car behind the first shows up on its own somewhere, so it stays.
+    limit = cfg.get("part_inside", 0.8)  # runs made before the setting existed
+
+    def part_of(t, o) -> bool:
+        return o is not t and all(s in o["boxes"] and area(o["boxes"][s]) > area(b) and inside_box(b, o["boxes"][s]) >= limit
+                                  for s, b in t["boxes"].items())
+
+    kept = [t for t in kept if not any(part_of(t, o) for o in kept)]
     return sorted(kept, key=lambda t: min(order[s] for s in t["boxes"]))

@@ -182,6 +182,7 @@ class ScoreTests(unittest.TestCase):
             self.assertEqual(verify.load_scores(run)["tracks"][0]["ids"], [0, 1])
             cfg = load_config()
             cfg["detection"]["same_iou"] = 1.1  # no merging: neither half may use the pair's scores
+            cfg["detection"]["part_inside"] = 1.1  # and neither half counts as a part of the other
             self.assertEqual(compose_detection(run, s, cfg=cfg, dry_run=True)["doubtful"], 2)
 
     def test_wrong_session_and_unfinished_run(self):

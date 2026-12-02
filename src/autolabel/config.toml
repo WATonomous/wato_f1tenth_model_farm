@@ -7,16 +7,17 @@ overlap = 10
 [sam3]
 imgsz = 1008
 conf = 0.15               # lowest score stored in the run
-new_track_score = 0.5     # video mode: score that starts a track
+new_track_score = 0.3     # video mode: score that starts a track (0.5 missed the real car)
 prompts_per_pass = 3      # image mode: fewer needs less GPU memory (2: 3.9 GB, 6: 7.4 GB)
 
 [detection]
-prompts = ["radio controlled car", "robot car"]   # synonyms of the one class, car
-min_score = 0.40          # best score of a track
+prompts = ["toy car", "radio controlled car"]   # synonyms of the one class, car ("toy car" finds close-ups and edges)
+min_score = 0.30          # best score of a track
 min_frames = 2            # shorter tracks are dropped (not in image mode, which barely tracks)
 min_side = 4              # px
 same_iou = 0.6            # two boxes of one car (synonym prompts)
 same_share = 0.5          # ...on at least this share of the shorter track's frames
+part_inside = 0.8         # a track whose every box lies this far inside a bigger car's box is a part of that car
 ego_overlap = 0.5         # drop boxes at least this far inside the ego region
 
 # The SigLIP2 check. NOT calibrated: there is no recording with a real car yet (2026-12-01), so these prefer a flag
