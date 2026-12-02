@@ -128,6 +128,11 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(self.judge(logits(car=5), ids=(2,)), ("flag", "not_verified"))
         self.assertEqual(self.judge(logits(car=5), ids=(1, 2)), ("keep", None))  # merged by other thresholds
 
+    def test_one_clear_crop_is_enough(self):  # a far car that once came close (2026-12-02 recording)
+        crops = [{"sample_id": "s", "box": [0, 0, side, side], "logits": dict(zip(PROMPTS, logits(car=5)))} for side in (17, 17, 159)]
+        scores = {"settings": CFG["scoring"], "tracks": [{"ids": [1], "crops": crops}]}
+        self.assertEqual(verify.judge({"ids": [1]}, scores, CFG), ("keep", None))
+
 
 class ScoreTests(unittest.TestCase):
     def test_stored_crops_and_untouched_chunks(self):

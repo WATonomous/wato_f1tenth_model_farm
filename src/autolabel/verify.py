@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from statistics import mean, median
+from statistics import mean
 from typing import Callable, Sequence
 
 import numpy as np
@@ -118,7 +118,8 @@ def judge(track: dict, scores: dict, cfg: dict) -> tuple[str, str | None]:
 
     lead = leads({p: mean(c["logits"][p] for c in crops) for p in all_prompts(scoring)})
     rival = min(lead, key=lead.__getitem__)
-    small = median(min(c["box"][2] - c["box"][0], c["box"][3] - c["box"][1]) for c in crops) < cfg["min_side"]
+    # too small only when no crop is big enough to judge: one clear look at the car is enough
+    small = max(min(c["box"][2] - c["box"][0], c["box"][3] - c["box"][1]) for c in crops) < cfg["min_side"]
     if (rival in scoring["not_car"] and not small and lead[rival] <= -cfg["drop_margin"]
             and all(leads(c["logits"])[rival] < 0 for c in crops)):
         return "drop", f"looks_like_{rival}"

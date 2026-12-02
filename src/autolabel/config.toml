@@ -25,7 +25,7 @@ ego_overlap = 0.5         # drop boxes at least this far inside the ego region
 [verify]
 drop_margin = 4.0         # drop a track only if a not_car group leads by this much, and leads in every crop
 flag_margin = 2.0         # flag a track unless `car` leads every group by this much
-min_side = 24             # px; smaller boxes are never dropped and always flagged
+min_side = 24             # px; a track with no crop this big is never dropped and always flagged
 batch = 16                # crops per GPU batch
 
 [verify.scoring]          # these need a new GPU run (farm autolabel verify)
