@@ -72,6 +72,6 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | --- | --- |
 | Data Standard library and validator | Built |
 | WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built and run on the cluster; not yet on a card another job is using |
-| Auto-labelling | SAM3 runs, labels and masks: built. SigLIP2 check (`farm autolabel verify`): built, run once with the real model on two false tracks; thresholds not calibrated, no recording with a real car yet. Tube track: never run, no recording planned for now |
+| Auto-labelling | Built and run on one hallway recording with a second car (472 frames): car boxes on 411, in 5 tracks, no false car except one flagged poster; floor masks on all. Thresholds are set from that one recording; not reviewed by a person yet. Tube track: never run, no recording planned for now |
 | CVAT round trip (`farm cvat export`, `import`) | Built, run once through a local CVAT 2.78. Only tested on files: deleted boxes, boxes partly past the edge, an export with only some frames tagged |
 | Bag extraction, training | Owned by team members |

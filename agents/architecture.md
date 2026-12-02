@@ -49,7 +49,7 @@ a final newline, unknown fields).
 `verify` is an optional GPU step between them (`farm autolabel verify <run>`, needs `--extras siglip2`; ask first): SigLIP2
 scores each car track and stores the logits in the run's `verify/`. `detect` then drops tracks that are clearly something else
 (listed in the run's `dropped-detection.json`) and flags doubtful ones; `segment` ignores the dropped ones too. `run
---verify-weights` does both GPU steps in one go. Not calibrated yet.
+--verify-weights` does both GPU steps in one go. Set from one recording with a car (2026-12-01).
 Floor distances come from a fitted ground plane (`floor`), because raw depth is wrong on shiny floors.
 
 ## `farm.cvat`
