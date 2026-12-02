@@ -4,7 +4,8 @@
     farm validate data                                       every session and prediction run
     farm validate --json --quiet data/predictions/<run_id>   machine-readable, errors only
     farm autolabel plan <session_id>                 what a run would do (no GPU, writes nothing)
-    farm autolabel run <session_id> --weights sam3.pt   SAM3 on the GPU (ask first); --resume <run> continues one
+    farm autolabel run <session_id> --weights sam3.pt   SAM3 on the GPU (ask first); --resume <run> continues one,
+                                                     --verify-weights <siglip2 folder> runs the check after it
     farm autolabel verify <run> --weights <siglip2 folder>   SigLIP2 checks its car tracks on the GPU (ask first)
     farm autolabel detect <run> [--dry-run]          a finished run -> labels/ and tracks.json
     farm autolabel segment <run> [--dry-run]         a finished run -> masks/
@@ -62,6 +63,19 @@ def _claim_gpu(args: argparse.Namespace) -> None:
             min(1.0, args.max_vram * 2**20 / torch.cuda.get_device_properties(int(args.device)).total_memory), int(args.device))
 
 
+def _verify(run, session, cfg: dict | None, weights: str, args: argparse.Namespace, claimed: bool = False) -> None:
+    from .autolabel import verify
+    from .autolabel.detect import car_tracks
+
+    cfg = cfg or run.info["config"]
+    settings, image = verify.settings(cfg), session.samples()[0]["image"]
+    scorer = verify.Siglip2(weights, max_patches=settings["scoring"]["max_patches"], device=args.device)
+    tracks = car_tracks(run, cfg, image["width"], image["height"])
+    if not (args.dry_run or claimed):
+        _claim_gpu(args)
+    print(json.dumps(verify.score_tracks(run, session, tracks, settings, scorer, dry_run=args.dry_run), indent=2))
+
+
 def _autolabel(args: argparse.Namespace) -> int:
     from .autolabel.runs import Run, load_config, plan_chunks
     from .standard.layout import SessionDir
@@ -95,24 +109,24 @@ def _autolabel(args: argparse.Namespace) -> int:
             backend = Sam3(session, run.info["config"], args.weights, mode=args.mode, device=args.device)
         print(f"{run.path.name}: {len(run.info['samples'])} samples, {len(run.missing())} chunks to do", flush=True)
         run.fill(backend)
+        if args.verify_weights:
+            del backend  # SAM3 leaves the GPU before SigLIP2 loads
+            import gc
+
+            import torch
+
+            gc.collect()
+            torch.cuda.empty_cache()
+            _verify(run, session, None, args.verify_weights, args, claimed=True)
         return 0
     run = Run(data_dir() / "autolabel" / args.target)
     session = SessionDir.for_id(run.info["session_id"])
     cfg = load_config(args.config) if args.config else None
     if args.step == "verify":
-        from .autolabel import verify
-        from .autolabel.detect import car_tracks
-
         if not args.weights:
             print("verify needs --weights <siglip2 folder>", file=sys.stderr)
             return 2
-        cfg = cfg or run.info["config"]
-        settings, image = verify.settings(cfg), session.samples()[0]["image"]
-        scorer = verify.Siglip2(args.weights, max_patches=settings["scoring"]["max_patches"], device=args.device)
-        tracks = car_tracks(run, cfg, image["width"], image["height"])
-        if not args.dry_run:
-            _claim_gpu(args)
-        print(json.dumps(verify.score_tracks(run, session, tracks, settings, scorer, dry_run=args.dry_run), indent=2))
+        _verify(run, session, cfg, args.weights, args)
         return 0
     if args.step == "detect":
         from .autolabel.detect import compose_detection as step
@@ -157,7 +171,8 @@ def _job(args: argparse.Namespace) -> int:
         return run(cmd, args.vram, keep=Path(args.keep) if args.keep else None)
     try:
         if args.step == "label":
-            job = jobs.Label(args.session, args.mode, args.vram, args.time, args.cpus, args.mem, args.gpu, args.limit, args.resume)
+            job = jobs.Label(args.session, args.mode, args.vram, args.time, args.cpus, args.mem, args.gpu, args.limit, args.resume,
+                             not args.no_verify)
             if not args.submit:
                 print(job.script())
                 print(jobs.dry_run(args.host, job))
@@ -198,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--config", help="another config.toml (default: the run's own, or the packaged one)")
     a.add_argument("--dry-run", action="store_true", help="print the summary, write nothing")
     a.add_argument("--weights", help="run: the SAM3 checkpoint; verify: the SigLIP2 folder")
+    a.add_argument("--verify-weights", metavar="FOLDER", help="run: then the SigLIP2 check, with this model folder")
     a.add_argument("--mode", choices=("video", "image"), default="video", help="run: how cars are found (default video)")
     a.add_argument("--resume", metavar="RUN", help="run: continue this run")
     a.add_argument("--limit", type=int, help="run: only the first N samples")
@@ -240,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--gpu", help="GPU type, such as rtx_4090 (default: any)")
     n.add_argument("--limit", type=int)
     n.add_argument("--resume", metavar="RUN")
+    n.add_argument("--no-verify", action="store_true", help="skip the SigLIP2 check after SAM3")
     n.add_argument("--submit", action="store_true", help="send it; without this it is only shown")
     j.add_parser("status", parents=[host])
     for name in ("logs", "cancel"):

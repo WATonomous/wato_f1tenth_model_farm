@@ -48,7 +48,8 @@ a final newline, unknown fields).
 `generated` annotations, on CPU, and list doubtful samples in the run's `flags-*.json`. Settings: `config.toml`.
 `verify` is an optional GPU step between them (`farm autolabel verify <run>`, needs `--extras siglip2`; ask first): SigLIP2
 scores each car track and stores the logits in the run's `verify/`. `detect` then drops tracks that are clearly something else
-(listed in the run's `dropped-detection.json`) and flags doubtful ones. Not calibrated: no recording with a real car exists.
+(listed in the run's `dropped-detection.json`) and flags doubtful ones; `segment` ignores the dropped ones too. `run
+--verify-weights` does both GPU steps in one go. Not calibrated yet.
 Floor distances come from a fitted ground plane (`floor`), because raw depth is wrong on shiny floors.
 
 ## `farm.cvat`
@@ -59,7 +60,8 @@ image), CVAT 1.1 annotations, and a hash of every annotation in `export.json`. `
 
 ## `farm.jobs`
 
-`submit` sends a labelling run to WATcloud over SSH: always a GPU slice, a time limit and one job per person. It shows the job
+`submit` sends a labelling run (SAM3, then the SigLIP2 check unless `--no-verify`) to WATcloud over SSH: always a GPU
+slice, a time limit and one job per person. The SigLIP2 folder goes in `weights/` next to `sam3.pt`. It shows the job
 unless given `--submit` (ask first). `watch` runs inside the job and ends it after 30 min without GPU work (10 min start-up
 grace, `touch ~/f1t-jobs/keep-<job id>` to keep it) or when it goes over its slice; `farm autolabel run --max-vram` caps
 PyTorch below that. It expects the workspace of the car stack's `agents/workflows/watcloud.md`.

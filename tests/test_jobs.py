@@ -84,6 +84,8 @@ class SubmitTests(unittest.TestCase):
             self.assertIn(part, text)
         self.assertNotIn("gres=gpu", text)
         self.assertNotIn("--resume", text)
+        self.assertIn('--verify-weights "/mnt/wato-drive2/$USER/weights/siglip2-so400m-naflex"', text)
+        self.assertNotIn("--verify-weights", submit.Label(S, verify=False).script())
 
     def test_bad_requests(self):
         for bad in (dict(session="a; rm"), dict(session=S, resume="$(x)"), dict(session=S, gpu="a b"), dict(session=S, vram=30000),

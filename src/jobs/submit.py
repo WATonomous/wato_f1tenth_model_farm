@@ -20,6 +20,7 @@ MAX_HOURS = 24                # `compute`
 REMOTE_FARM = "wato_f1tenth_model_farm"
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 DRIVE = "/mnt/wato-drive2/$USER"
+SIGLIP2 = "siglip2-so400m-naflex"   # the model folder in weights/
 
 
 class JobError(RuntimeError):
@@ -47,6 +48,7 @@ class Label:
     gpu: str | None = None        # rtx_4090, rtx_3090; None: any card with room
     limit: int | None = None
     resume: str | None = None
+    verify: bool = True           # the SigLIP2 check after SAM3, in the same job
 
     def check(self) -> None:
         for value in (self.session, self.resume, self.gpu):
@@ -66,6 +68,8 @@ class Label:
         self.check()
         shard = f"shard:{self.gpu + ':' if self.gpu else ''}{self.vram}"
         extra = (f" --limit {self.limit}" if self.limit else "") + (f" --resume {self.resume}" if self.resume else "")
+        if self.verify:
+            extra += f' \\\n  --verify-weights "{DRIVE}/weights/{SIGLIP2}"'
         return f"""#!/bin/bash
 #SBATCH --job-name={PREFIX}label
 #SBATCH --cpus-per-task={self.cpus}
@@ -74,7 +78,7 @@ class Label:
 #SBATCH --time={self.time}
 #SBATCH --output=logs/%j-%x.out
 set -euo pipefail
-export PATH="$HOME/miniconda3/bin:$PATH" DATA_DIR="{DRIVE}/data" YOLO_AUTOINSTALL=false YOLO_OFFLINE=true
+export PATH="$HOME/miniconda3/bin:$PATH" DATA_DIR="{DRIVE}/data" YOLO_AUTOINSTALL=false YOLO_OFFLINE=true HF_HUB_OFFLINE=1
 hostname; git -C ~/{REMOTE_FARM} log -1 --format='farm %h'
 exec conda run --no-capture-output -n model_farm farm job watch --vram {self.vram} \\
   --keep "$HOME/f1t-jobs/keep-$SLURM_JOB_ID" -- \\

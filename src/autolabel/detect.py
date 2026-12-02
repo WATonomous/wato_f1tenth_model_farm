@@ -28,6 +28,14 @@ def car_tracks(run: Run, cfg: dict, width: int, height: int) -> list[dict]:
     return build_tracks(run.records(), det, polygons_mask(cfg["ego"]["polygons"], height, width))
 
 
+def dropped_ids(run: Run, cfg: dict, width: int, height: int) -> set[int]:
+    """SAM3 object ids of the tracks the SigLIP2 check drops; none when the run was never checked."""
+    scores = load_scores(run)
+    if scores is None:
+        return set()
+    return {i for t in car_tracks(run, cfg, width, height) if judge(t, scores, settings(cfg))[0] == "drop" for i in t["ids"]}
+
+
 def compose_detection(run: Run, session: SessionDir, *, cfg: dict | None = None, dry_run: bool = False) -> dict:
     """Write boxes for every sample a tool may write. Returns a summary; flags go to the run folder."""
     cfg = cfg or run.info["config"]

@@ -19,6 +19,7 @@ from farm import cli
 from farm.autolabel import sam3, verify
 from farm.autolabel.detect import car_tracks, compose_detection
 from farm.autolabel.runs import Run, load_config
+from farm.autolabel.segment import compose_segmentation
 from farm.standard import images, jsonio, labels, provenance
 from farm.standard.validate import validate_session
 from tests.helpers import MEMBER
@@ -215,6 +216,20 @@ class ComposeTests(unittest.TestCase):
             cfg["verify"]["drop_margin"] = 100
             self.assertEqual(compose_detection(run, s, cfg=cfg, dry_run=True)["dropped"], 0)
 
+    def test_dropped_cars_cut_no_hole_in_the_floor(self):
+        with tempfile.TemporaryDirectory() as d:
+            s, run = painted(d, (RED, GREEN, BLUE))
+
+            def cars():
+                with mock.patch("farm.autolabel.segment.compose", return_value=(None, [])) as compose:
+                    summary = compose_segmentation(run, s, dry_run=True)
+                return [np.flatnonzero(m.any(0)).min() for m in compose.call_args_list[0].args[1]], summary
+
+            self.assertEqual(cars(), ([4, 60, 116], {**cars()[1], "dropped_objects": 0}))
+            check(run, s, FakeScorer())
+            left, summary = cars()
+            self.assertEqual((left, summary["dropped_objects"]), ([60, 116], 1))  # the red "car" (a wall) is gone
+
     def test_no_scores_is_as_before(self):
         with tempfile.TemporaryDirectory() as d:
             s, run = painted(d, (RED, GREEN, BLUE))
@@ -261,9 +276,12 @@ class ComposeTests(unittest.TestCase):
 
 class CliTests(unittest.TestCase):
     def run_cli(self, *args):
+        return self.run_cli_args("autolabel", "verify", *args)
+
+    def run_cli_args(self, *args):
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(out):
-            code = cli.main(["autolabel", "verify", *args])
+            code = cli.main(list(args))
         return code, out.getvalue()
 
     def test_verify(self):
@@ -282,6 +300,26 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(scorer.calls, 0)
                 self.assertEqual(self.run_cli(name, "--weights", "w", "--allow-shared-gpu")[0], 0)
                 free.assert_called_once()
+            self.assertEqual(len(verify.load_scores(run)["tracks"]), 3)
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "needs torch")
+    def test_run_then_verify(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"DATA_DIR": d}):
+            s, scorer = painted(d, (RED, GREEN, BLUE))[0], FakeScorer()
+
+            class Backend:  # SAM3 stand-in: fills the run like the scene of painted()
+                def __init__(self, session, config, weights, **kw):
+                    self.config = config
+
+                def __call__(self, ids):
+                    return three(ids)
+
+            with mock.patch.object(sam3, "Sam3", Backend), mock.patch.object(cli, "_claim_gpu") as claim, \
+                    mock.patch.object(verify, "Siglip2", lambda weights, **kw: scorer), mock.patch("torch.cuda.empty_cache"):
+                rc, out = self.run_cli_args("autolabel", "run", s.id, "--weights", "w", "--verify-weights", "v")
+            self.assertEqual(rc, 0)
+            claim.assert_called_once()  # once for both models
+            run = Run(Path(d) / "autolabel" / out.splitlines()[0].split(":")[0])
             self.assertEqual(len(verify.load_scores(run)["tracks"]), 3)
 
     @unittest.skipUnless(importlib.util.find_spec("torch"), "needs torch")

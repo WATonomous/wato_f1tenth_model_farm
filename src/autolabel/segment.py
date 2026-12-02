@@ -8,6 +8,7 @@ from ..standard import images, jsonio, provenance
 from ..standard.layout import SessionDir
 from . import TOOL
 from .boxes import inside
+from .detect import dropped_ids
 from .floor import compose, fit_plane, polygons_mask
 from .runs import Run, decode_mask
 
@@ -27,6 +28,7 @@ def compose_segmentation(run: Run, session: SessionDir, *, cfg: dict | None = No
     first = next(iter(metas.values()))
     width, height = first["image"]["width"], first["image"]["height"]
     ego = polygons_mask(cfg["ego"]["polygons"], height, width)
+    dropped = dropped_ids(run, cfg, width, height)  # what SigLIP2 dropped is no car, so it cuts no hole in the floor
 
     frames, planes = [], {}
     for record in run.records():
@@ -38,7 +40,7 @@ def compose_segmentation(run: Run, session: SessionDir, *, cfg: dict | None = No
             if region["score"] >= seg["min_score"] and region["prompt"] in group_of:
                 groups.setdefault(group_of[region["prompt"]], []).append(decode_mask(region["rle"]))
         cars = [decode_mask(o["rle"]) for o in record["objects"] if o["score"] >= cfg["detection"]["min_score"]
-                and inside(o["box"], ego) < cfg["detection"]["ego_overlap"]]
+                and inside(o["box"], ego) < cfg["detection"]["ego_overlap"] and o["id"] not in dropped]
         frames.append((s, groups, cars))
         if groups.get("floor"):
             floor = np.logical_or.reduce(groups["floor"])
@@ -63,4 +65,4 @@ def compose_segmentation(run: Run, session: SessionDir, *, cfg: dict | None = No
     if not dry_run:
         jsonio.write_json(run.path / "flags-segmentation.json", flags)
     return {"written": written, "no_mask": len(frames) - written, "protected": len(run.info["samples"]) - len(frames),
-            "flagged_samples": len(flags), "camera_height_m": round(float(np.median(heights)), 3) if heights else None}
+            "flagged_samples": len(flags), "dropped_objects": len(dropped), "camera_height_m": round(float(np.median(heights)), 3) if heights else None}
