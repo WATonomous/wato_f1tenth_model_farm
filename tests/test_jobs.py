@@ -105,6 +105,33 @@ class SubmitTests(unittest.TestCase):
             submit.cancel("h", "5")
             self.assertEqual(ssh.call_args[0][1], "scancel 5")
 
+    def test_the_session_is_copied_only_if_the_cluster_lacks_it(self):
+        def run(there, local=b'{"a": 1}'):
+            def answer(host, command, stdin=""):
+                if "squeue" in command:
+                    return ""
+                if "sha256sum" in command:
+                    return "login banner\n" + there
+                return "77" if "sbatch" in command else "/mnt/drive"
+
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(submit, "ssh", side_effect=answer) as ssh, \
+                    mock.patch.object(submit.subprocess, "run", return_value=mock.Mock(returncode=0)) as rsync:
+                if local is not None:
+                    (Path(d) / "session.json").write_bytes(local)
+                try:
+                    return submit.submit("h", submit.Label(S), Path(d)), rsync.call_count, any("sbatch" in c[0][1] for c in ssh.call_args_list)
+                except submit.JobError as e:
+                    self.assertFalse(rsync.called or any("sbatch" in c[0][1] for c in ssh.call_args_list))
+                    return str(e)
+
+        same = __import__("hashlib").sha256(b'{"a": 1}').hexdigest()
+        self.assertEqual(run("none"), ("77", 1, True))                 # only here: copied
+        self.assertEqual(run(same), ("77", 0, True))                   # the same on both: not copied
+        self.assertEqual(run(same, local=None), ("77", 0, True))       # only there (extracted on the cluster)
+        self.assertIn("different extraction", run("0" * 64))           # differs: never overwritten
+        self.assertIn("neither here nor", run("none", local=None))
+        self.assertIn("no session.json", run("incomplete"))
+
     def test_pull_never_overwrites(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "run-1").mkdir()

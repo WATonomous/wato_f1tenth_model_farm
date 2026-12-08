@@ -1,13 +1,14 @@
 """Labelling jobs, sent from a laptop over SSH. Shows the job by default; `--submit` sends it (ask first).
 
     farm job label <session>                 the script, and whether SLURM would take it
-    farm job label <session> --submit        copy the session over, queue the job
+    farm job label <session> --submit        queue the job; the session is copied over only if the cluster lacks it
     farm job status | logs <id> | cancel <id>
     farm job pull <run>                      bring a finished run back to data/autolabel/
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shlex
 import subprocess
@@ -118,18 +119,35 @@ def dry_run(host: str, job: Label) -> str:
     return ssh(host, "mkdir -p ~/f1t-jobs/logs && cd ~/f1t-jobs && sbatch --test-only", stdin=job.script())
 
 
+def remote_session(host: str, session: str) -> str:
+    """The cluster's copy of a session: "none", "incomplete" (no session.json) or the SHA-256 of its session.json."""
+    d = f'"{DRIVE}/data/datasets/{session}"'
+    return ssh(host, f"if [ ! -e {d} ]; then echo none; elif [ -f {d}/session.json ]; then "
+                     f"sha256sum < {d}/session.json | cut -c1-64; else echo incomplete; fi").splitlines()[-1]
+
+
 def submit(host: str, job: Label, session_dir: Path) -> str:
+    """Queues the job. The cluster's copy of the session is used when it has one (it may have been extracted there); this
+    one is copied over only if it hasn't, and a copy that differs is never overwritten."""
     job.check()
-    if not session_dir.is_dir():
-        raise JobError(f"no such session here: {session_dir}")
     running = mine(host)
     if running:
         raise JobError(f"job {running[0][0]} is already {running[0][2].lower()}; one at a time, so others get a turn")
-    remote = ssh(host, f'umask 077; mkdir -p "{DRIVE}/data/datasets" && echo "{DRIVE}"').splitlines()[-1]
-    copy = subprocess.run(["rsync", "-a", "--bwlimit=20m", "--chmod=D700,F600", "-e", "ssh -o BatchMode=yes", str(session_dir),
-                           f"{host}:{remote}/data/datasets/"], capture_output=True, text=True)
-    if copy.returncode:
-        raise JobError(f"rsync failed: {copy.stderr.strip()}")
+    here = session_dir / "session.json"
+    there = remote_session(host, job.session)
+    if there == "none":
+        if not here.is_file():
+            raise JobError(f"{job.session} is neither here nor on {host}; extract it first (farm extract)")
+        remote = ssh(host, f'umask 077; mkdir -p "{DRIVE}/data/datasets" && echo "{DRIVE}"').splitlines()[-1]
+        copy = subprocess.run(["rsync", "-a", "--bwlimit=20m", "--chmod=D700,F600", "-e", "ssh -o BatchMode=yes",
+                               str(session_dir), f"{host}:{remote}/data/datasets/"], capture_output=True, text=True)
+        if copy.returncode:
+            raise JobError(f"rsync failed: {copy.stderr.strip()}")
+    elif there == "incomplete":
+        raise JobError(f"{job.session} on {host} has no session.json; nothing was copied or queued")
+    elif here.is_file() and hashlib.sha256(here.read_bytes()).hexdigest() != there:
+        raise JobError(f"{job.session} on {host} is a different extraction from the one here; nothing was copied or "
+                       f"queued. To label the cluster's, move yours out of data/datasets/")
     out = ssh(host, "mkdir -p ~/f1t-jobs/logs && cd ~/f1t-jobs && sbatch --parsable", stdin=job.script())
     return job_id(out.splitlines()[-1].split(";")[0])
 
