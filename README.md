@@ -74,5 +74,5 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built and run on the cluster; not yet on a card another job is using |
 | Auto-labelling | Built and run on one hallway recording with a second car (472 frames): car boxes on 411, in 5 tracks, no false car except one flagged poster; floor masks on all. Thresholds are set from that one recording; not reviewed by a person yet. Tube track: never run, no recording planned for now |
 | CVAT round trip (`farm cvat export`, `import`) | Built, run once through a local CVAT 2.78. Only tested on files: deleted boxes, boxes partly past the edge, an export with only some frames tagged |
-| Bag extraction (`farm extract`, by @magi-wuu) | Built; tested on bags written by the tests |
+| Bag extraction (`farm extract`, by @magi-wuu) | Built; tested on bags written by the tests, and on the 2026-12-01 car recording: the same 472 samples, pixel for pixel, as the session the auto-labeller ran on |
 | Training | Owned by team members |
