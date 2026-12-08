@@ -38,8 +38,8 @@ flags or hands. Box every car you can identify, however small. Never rotate a bo
   thin mats, floor joins and reflections on the floor are included. Floor under furniture only with clear room for the car.
 - unpainted: tubes and the floor under them, floor outside the track, walls, doors, furniture, cars, people, bags,
   cables, anything the car would hit, stairs.
-- `ignore`: the ego car; floor (and things on it) **over 5 m** away; floor you can't judge (dark, blurred, glare).
-  Walls and other non-floor over 5 m stay unpainted. The draft's 5 m line comes from the fitted ground plane:
+- `ignore`: the ego car; floor (and things on it) **over 10 m** away; floor you can't judge (dark, blurred, glare).
+  Walls and other non-floor over 10 m stay unpainted. The draft's 10 m line comes from the fitted ground plane:
   correct it only if it is clearly wrong; don't guess it from depth.
 
 **Finished frame:** give it the tag `done` (left toolbar > **Create a tag**; or the Tag annotation workspace, top

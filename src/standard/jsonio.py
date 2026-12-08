@@ -5,9 +5,9 @@ temporary file in the same folder and is then renamed over the target, so a read
 half-written file.
 
     >>> from farm.standard.jsonio import write_json, read_json
-    >>> write_json("session.json", {"schema_version": "1.2"})
+    >>> write_json("session.json", {"schema_version": "1.3"})
     >>> read_json("session.json")["schema_version"]
-    '1.2'
+    '1.3'
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 # Data Standard
 
-Version: 1.2. Everything that reads or writes data here follows this file. Use `farm.standard` (it writes these
+Version: 1.3. Everything that reads or writes data here follows this file. Use `farm.standard` (it writes these
 formats) and check with `farm validate` (it enforces them). Changes need lead approval and a version bump.
 Full JSON examples: [`examples/`](examples/).
 
@@ -8,7 +8,7 @@ Full JSON examples: [`examples/`](examples/).
 
 - Timestamps: integer ns from `header.stamp` (never bag time), fields end in `_ns`. Dates: ISO 8601 UTC.
 - Metres in JSON (`_m`), depth images in mm. Pixels: origin top-left, x right, y down. Camera frame: optical (z forward).
-- JSON: UTF-8, 2-space indent; unknown values are `null`, never left out. `schema_version` is `"1.2"`.
+- JSON: UTF-8, 2-space indent; unknown values are `null`, never left out. `schema_version` is `"1.3"`.
 - People are GitHub usernames; tools are `<name>@<version>`.
 
 ## 2. IDs
@@ -81,9 +81,9 @@ IDs, timestamps, `pair_dt_ns` (depth minus RGB), image size, depth `valid_fracti
 | --- | --- |
 | `1` | Hallway: any flat floor the car can drive on. Tube track: floor inside the tubes only. Includes markings, tape, shadows, thin mats, floor joins and reflections on the floor |
 | `0` | Everything else: tubes and the floor under them, floor outside the track, walls, doors, furniture, cars, people, bags, cables, anything the car would hit, stairs |
-| `255` | The ego car. Floor (and things on it) over 5 m away. Floor you can't judge (dark, blurred, glare). Walls and other non-floor over 5 m stay `0` |
+| `255` | The ego car. Floor (and things on it) over 10 m away. Floor you can't judge (dark, blurred, glare). Walls and other non-floor over 10 m stay `0` |
 
-Measure the 5 m on the ground plane, not with raw depth: shiny floors read several times too far.
+Measure the 10 m on the ground plane, not with raw depth: shiny floors read several times too far.
 Floor under furniture is drivable only with clear room for the car. Label depth holes from the RGB.
 
 ## 10. Provenance

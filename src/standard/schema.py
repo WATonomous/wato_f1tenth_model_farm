@@ -14,7 +14,7 @@ from . import ids, provenance
 from .issues import ERROR, WARNING
 from .jsonio import is_utc_iso
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 MAX_PAIR_DT_NS = 10_000_000  # section 4
 ENVIRONMENTS = ("hallway", "tube_track")
 ALIGNED_BY = ("realsense_driver", "extraction")

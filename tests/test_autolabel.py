@@ -305,8 +305,9 @@ class FloorTests(unittest.TestCase):
         self.assertEqual(mask[110, 80], 1)
         self.assertEqual(mask[85, 70], 0)    # car
         self.assertEqual(mask[90, 10], 0)    # wall
-        self.assertEqual(mask[62, 80], 255)  # floor beyond 5 m (row 64.8 is 5 m)
-        self.assertEqual(mask[63, 10], 0)    # a wall stays 0 beyond 5 m
+        self.assertEqual(mask[64, 80], 1)    # floor 6 m away is drivable (row 62.4 is 10 m)
+        self.assertEqual(mask[62, 80], 255)  # floor beyond 10 m
+        self.assertEqual(mask[62, 10], 0)    # a wall stays 0 beyond 10 m
         self.assertEqual(mask[10, 80], 0)
 
     def test_far_thing_is_ignored_and_near_one_is_not(self):

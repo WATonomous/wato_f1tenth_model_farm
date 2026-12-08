@@ -56,7 +56,7 @@ min_floor = 0.02          # share of the frame; less floor than this: no mask, f
 min_area = 400            # px; smaller pieces of floor are dropped
 fill_holes = 300          # px; smaller holes (glare) are filled unless something was found there
 max_overlap = 0.5         # ignore an obstacle region covering more than this share of the floor (SAM3 answered "floor")
-far_m = 5.0
+far_m = 10.0              # m on the ground plane; floor beyond: ignore (Data Standard, section 9)
 touch = 10                # px; how close a thing must be to the floor to stand on it
 tube_gap = 12             # px; gaps between tubes the flood fill must not leak through
 

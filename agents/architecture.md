@@ -3,7 +3,7 @@
 ## Layout
 
 ```text
-docs/data-standard.md     the Data Standard, version 1.2 (the contract)
+docs/data-standard.md     the Data Standard, version 1.3 (the contract)
 docs/reviewer-guide.md    how people review drafts in CVAT
 docs/examples/            small examples of every format (images still to be added; see its README)
 src/                      the `farm` package (installed editable by setup_env.sh)
