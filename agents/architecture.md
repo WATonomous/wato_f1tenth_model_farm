@@ -9,7 +9,7 @@ docs/examples/            small examples of every format (images still to be add
 src/                      the `farm` package (installed editable by setup_env.sh)
   cli.py                  the `farm` command
   standard/               farm.standard: the Data Standard as a library (below)
-  extractor/              farm.extractor: bag extraction (owned by a member, not built yet)
+  extractor/              farm.extractor: bags to sessions (`farm extract`, by @magi-wuu; its README)
   autolabel/              farm.autolabel: SAM3 results -> labels and masks (below)
   cvat/                   farm.cvat: drafts to CVAT and reviews back (below)
 data/                     DATA_DIR (git-ignored): recordings/, datasets/, predictions/
@@ -68,7 +68,7 @@ PyTorch below that. It expects the workspace of the car stack's `agents/workflow
 
 ## Not here yet
 
-- **Bag extraction and training**: owned by team members, built by them.
+- **Training**: owned by team members, built by them.
 
 ## Car stack interface
 

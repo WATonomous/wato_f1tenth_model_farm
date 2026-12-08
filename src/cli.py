@@ -1,5 +1,6 @@
 """The `farm` command.
 
+    farm extract <bag> --session <session_id> --environment hallway [--stride 15]   a bag -> a session
     farm validate data/datasets/20261006_e7-hallway_r03      one session
     farm validate data                                       every session and prediction run
     farm validate --json --quiet data/predictions/<run_id>   machine-readable, errors only
@@ -27,6 +28,20 @@ import sys
 from . import __version__
 from .standard import validate as validate_mod
 from .standard.layout import data_dir
+
+
+def _extract(args: argparse.Namespace) -> int:
+    from .extractor.extract import extract
+
+    try:
+        summary = extract(args.bag, args.session, args.environment, stride=args.stride, start_s=args.start,
+                          end_s=args.end, limit=args.limit, rgb_topic=args.rgb_topic, depth_topic=args.depth_topic,
+                          max_dt_ns=args.max_dt_ns, dry_run=args.dry_run)
+    except (ValueError, OSError, KeyError) as e:
+        print(f"farm extract: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(summary, indent=2))
+    return 0
 
 
 def _validate(args: argparse.Namespace) -> int:
@@ -198,6 +213,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="farm", description="WATonomous F1TENTH model farm")
     parser.add_argument("--version", action="version", version=f"farm {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    x = sub.add_parser("extract", help="a rosbag2 recording -> a session in data/datasets/ (needs --extras extract)")
+    x.add_argument("bag", help="the bag folder (or .mcap), ideally data/recordings/<session_id>/")
+    x.add_argument("--session", required=True, help="<YYYYMMDD>_<location>_r<NN>")
+    x.add_argument("--environment", required=True, choices=("hallway", "tube_track"))
+    x.add_argument("--stride", type=int, default=1, help="keep every Nth pair (default 1; 15 = 2 a second at 30 Hz)")
+    x.add_argument("--start", type=float, default=0.0, help="seconds after the first RGB frame")
+    x.add_argument("--end", type=float, help="seconds after the first RGB frame")
+    x.add_argument("--limit", type=int, help="at most this many samples")
+    x.add_argument("--rgb-topic", default="/camera/camera/color/image_raw/compressed")
+    x.add_argument("--depth-topic", help="default: the driver's aligned depth if recorded, else the raw depth")
+    x.add_argument("--max-dt-ns", type=int, default=10_000_000, help="pairing tolerance, at most 10 ms (section 4)")
+    x.add_argument("--dry-run", action="store_true", help="pair and count, write nothing")
+    x.set_defaults(func=_extract)
 
     v = sub.add_parser("validate", help="check sessions and prediction runs against the Data Standard")
     v.add_argument("paths", nargs="*", help="a session, a prediction run, datasets/, predictions/ or DATA_DIR "

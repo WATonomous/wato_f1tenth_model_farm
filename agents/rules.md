@@ -17,6 +17,6 @@
 7. **Tests after every change.** Most bugs here corrupt data quietly; the CPU tests are the
    cheapest place to catch them.
 8. **Keep to the task.** Extraction and training belong to members who are learning by building
-   them; doing their task for them takes that away.
+   them; doing their task for them takes that away. Changes to their code keep them credited.
 9. **No agent credit in git.** The team's rule, the same as in the car stack: commits show the
    member who made them.

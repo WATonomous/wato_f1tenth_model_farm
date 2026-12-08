@@ -32,8 +32,8 @@ Reasons are in `agents/rules.md`.
    `pip install` into the env; add the dependency and re-run `./setup_env.sh`.
 7. **Run the CPU tests after every code change:** `python -B -m unittest discover -s tests -t .`
    Add tests for new behaviour. Report anything you could not test as untested.
-8. **Keep to the task.** Bag extraction and training recipes are owned by team members: do not
-   add code for them unless asked.
+8. **Keep to the task.** Training recipes are owned by team members, and so is the extractor
+   (`src/extractor/`, by @magi-wuu): do not add code for them unless asked.
 9. **Never credit an agent in git**: no `Co-Authored-By` trailers or "Generated with" lines in
    commits or PRs. Commits use the human's own git identity.
 

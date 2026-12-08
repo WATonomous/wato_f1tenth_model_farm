@@ -27,7 +27,7 @@ python -B -m unittest discover -s tests -t .   # CPU tests
 | `docs/data-standard.md` | The Data Standard (version 1.2): every format, ID and rule. Changes need lead approval and a version bump |
 | `docs/reviewer-guide.md` | Reviewing drafts in CVAT |
 | `docs/examples/` | Small examples of each format |
-| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `autolabel/` (drafts and the SigLIP2 check), `cvat/` (review round trip), `extractor/` (not built yet) |
+| `src/` | The `farm` package: `standard/` (the Data Standard as a library and validator), `cli.py` (the `farm` command), `extractor/` (bags to sessions: `farm extract`), `autolabel/` (drafts and the SigLIP2 check), `cvat/` (review round trip) |
 | `tests/` | CPU tests (`python -B -m unittest discover -s tests -t .`) |
 | `data/` | `DATA_DIR`: recordings, datasets, predictions. Git-ignored |
 | `AGENTS.md`, `agents/` | Instructions for AI coding agents (and a good map for people too) |
@@ -74,4 +74,5 @@ Each module's docstring has more examples. Writes are atomic (temporary file, th
 | WATcloud job tool (`farm job`: GPU slice, limits, idle watchdog) | Built and run on the cluster; not yet on a card another job is using |
 | Auto-labelling | Built and run on one hallway recording with a second car (472 frames): car boxes on 411, in 5 tracks, no false car except one flagged poster; floor masks on all. Thresholds are set from that one recording; not reviewed by a person yet. Tube track: never run, no recording planned for now |
 | CVAT round trip (`farm cvat export`, `import`) | Built, run once through a local CVAT 2.78. Only tested on files: deleted boxes, boxes partly past the edge, an export with only some frames tagged |
-| Bag extraction, training | Owned by team members |
+| Bag extraction (`farm extract`, by @magi-wuu) | Built; tested on bags written by the tests |
+| Training | Owned by team members |
