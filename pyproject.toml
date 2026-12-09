@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wato-f1tenth-model-farm"
+version = "0.1.0"
+description = "WATonomous F1TENTH model farm: the Data Standard library, auto-labelling and model training"
+readme = "README.md"
+license = "Apache-2.0"
+# Python 3.12 only: the same Python as ROS 2 Jazzy, so the car stack can install this package.
+requires-python = ">=3.12,<3.13"
+# The base install stays small: only what the Data Standard library needs. Each later part
+# (auto-labelling, WATcloud jobs) adds its own optional group when it is built.
+dependencies = [
+    "numpy>=1.26,<3",
+    "pillow>=10,<13",
+]
+
+[project.optional-dependencies]
+extract = ["rosbags>=0.11,<0.12", "zstandard>=0.22"]   # bag extraction, without ROS
+autolabel = ["scipy>=1.14"]   # CPU part
+# SAM3 (GPU). Ultralytics is AGPL-3.0; it is only needed to fill runs, not to use the labels.
+sam3 = [
+    "scipy>=1.14",
+    "ultralytics==8.4.153",
+    "timm==1.0.30",
+    "clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40",
+]
+# The SigLIP2 check (GPU). timm has no SigLIP2 text tower, and open_clip's SigLIP2 tokenizer needs transformers anyway.
+siglip2 = ["scipy>=1.14", "torch", "torchvision", "transformers==5.19.0"]
+
+[project.scripts]
+farm = "farm.cli:main"
+
+[tool.setuptools]
+# src/ is the `farm` package: src/standard/ imports as farm.standard, src/extractor/ as farm.extractor.
+# Add each new folder under src/ to this list.
+package-dir = { "farm" = "src" }
+packages = ["farm", "farm.standard", "farm.extractor", "farm.autolabel", "farm.cvat", "farm.jobs"]
+package-data = { "farm.autolabel" = ["config.toml"] }
